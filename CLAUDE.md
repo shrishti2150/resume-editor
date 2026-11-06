@@ -103,6 +103,7 @@ uv.lock
 ## Security & privacy
 
 - Every DB query filters by `user_id`. No exceptions — add a test when adding a new model.
+  User-data models inherit `UserOwned` (`app/models/ownership.py`); a runtime guard rejects ORM queries on them without a `user_id` filter, and `tests/test_isolation.py` fails until a new table is classified and has a cross-user test listed in `CROSS_USER_COVERAGE`.
 - Never log resume content, JDs or PII. Log IDs only.
 - Secrets only via env vars (`ANTHROPIC_API_KEY`, `SECRET_KEY`, OAuth creds); keep `.env.example` updated; never commit `.env` or `data/`.
 - No LinkedIn scraping (ToS). Only user-uploaded LinkedIn PDF export, pasted text, or official OAuth fields.

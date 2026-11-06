@@ -16,10 +16,12 @@ import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
 from app.auth.email import EmailMessage, get_email_sender  # noqa: E402
 from app.db import Base, engine  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.models.ownership import unscoped_session_info  # noqa: E402
 
 
 class CapturingEmailSender:
@@ -61,3 +63,8 @@ async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+def admin_session() -> Session:
+    """Sync session that bypasses the user-scope guard, for test assertions only."""
+    return Session(engine, info=unscoped_session_info())

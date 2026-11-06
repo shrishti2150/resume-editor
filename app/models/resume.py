@@ -12,10 +12,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi_users_db_sqlalchemy.generics import GUID, TIMESTAMPAware
-from sqlalchemy import ForeignKey, String, Text, event
+from sqlalchemy import ForeignKey, ForeignKeyConstraint, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
+from app.models.ownership import UserOwned
 from app.models.types import ResumeDocumentJSON, ResumeSettingsJSON
 from app.schemas.resume import ResumeDocument, ResumeSettings
 
@@ -24,13 +25,15 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-class Resume(Base):
+class Resume(UserOwned, Base):
     __tablename__ = "resume"
+    __table_args__ = (
+        # Target for version's composite FK: a version can only point at a resume
+        # owned by the same user.
+        UniqueConstraint("id", "user_id", name="uq_resume_id_user_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
     name: Mapped[str] = mapped_column(String(100))
     content: Mapped[ResumeDocument] = mapped_column(ResumeDocumentJSON())
     settings: Mapped[ResumeSettings] = mapped_column(ResumeSettingsJSON())
@@ -51,23 +54,26 @@ class Resume(Base):
 
     versions: Mapped[list["Version"]] = relationship(
         back_populates="resume",
-        foreign_keys="Version.resume_id",
+        primaryjoin="Resume.id == foreign(Version.resume_id)",
         cascade="all, delete-orphan",
         passive_deletes=True,
         order_by="Version.created_at.desc()",
     )
 
 
-class Version(Base):
+class Version(UserOwned, Base):
     __tablename__ = "version"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["resume_id", "user_id"],
+            ["resume.id", "resume.user_id"],
+            ondelete="CASCADE",
+            name="fk_version_resume_same_user",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
-    resume_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, ForeignKey("resume.id", ondelete="CASCADE"), index=True
-    )
+    resume_id: Mapped[uuid.UUID] = mapped_column(GUID, index=True)
     name: Mapped[str] = mapped_column(String(100))
     note: Mapped[str] = mapped_column(Text, default="")
     content: Mapped[ResumeDocument] = mapped_column(ResumeDocumentJSON())
@@ -75,7 +81,9 @@ class Version(Base):
     created_at: Mapped[datetime] = mapped_column(TIMESTAMPAware(timezone=True), default=utcnow)
     # job_description_id arrives with the JobDescription model (RE-23).
 
-    resume: Mapped[Resume] = relationship(back_populates="versions", foreign_keys=[resume_id])
+    resume: Mapped[Resume] = relationship(
+        back_populates="versions", primaryjoin="Resume.id == foreign(Version.resume_id)"
+    )
 
 
 class ImmutableVersionError(Exception):
