@@ -5,8 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <script src="https://unpkg.com/htmx.org@2.0.4" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/htmx-ext-json-enc@2.0.1/json-enc.js" crossorigin="anonymous"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
+    form { display: grid; gap: .75rem; }
+    label { display: grid; gap: .25rem; }
+    input { padding: .5rem; font: inherit; }
+    button, .button { padding: .5rem 1rem; font: inherit; cursor: pointer; }
+    .error { color: #b00020; min-height: 1.25rem; }
+    .notice { color: #1b5e20; }
+    nav { display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem; }
+  </style>
 </head>
 <body>
+  <nav>
+    <a href="/"><strong>{{ app_name }}</strong></a>
+    {% if user %}
+      <span style="margin-left:auto">{{ user.email }}</span>
+      <button hx-post="/auth/logout" data-success-redirect="/login">Log out</button>
+    {% endif %}
+  </nav>
   {% block content %}{% endblock %}
+  <script>
+    // Map FastAPI Users error codes to readable messages.
+    const AUTH_ERRORS = {
+      LOGIN_BAD_CREDENTIALS: "Wrong email or password.",
+      LOGIN_USER_NOT_VERIFIED: "Please verify your email first.",
+      REGISTER_USER_ALREADY_EXISTS: "An account with this email already exists.",
+      REGISTER_INVALID_PASSWORD: "That password isn't allowed.",
+      RESET_PASSWORD_BAD_TOKEN: "This reset link is invalid or has expired.",
+      RESET_PASSWORD_INVALID_PASSWORD: "That password isn't allowed.",
+      VERIFY_USER_BAD_TOKEN: "This verification link is invalid or has expired.",
+      VERIFY_USER_ALREADY_VERIFIED: "Your email is already verified.",
+    };
+    document.body.addEventListener("htmx:afterRequest", (evt) => {
+      const el = evt.detail.elt;
+      const errorBox = el.querySelector?.(".error");
+      if (evt.detail.successful) {
+        if (el.dataset.successRedirect) window.location = el.dataset.successRedirect;
+        if (el.dataset.successMessage && errorBox) {
+          errorBox.className = "notice";
+          errorBox.textContent = el.dataset.successMessage;
+        }
+        return;
+      }
+      if (!errorBox) return;
+      let msg = "Something went wrong. Please try again.";
+      try {
+        const detail = JSON.parse(evt.detail.xhr.responseText).detail;
+        if (typeof detail === "string") msg = AUTH_ERRORS[detail] || msg;
+        else if (detail && detail.reason) msg = detail.reason;
+        else if (Array.isArray(detail)) msg = "Please check the form fields.";
+      } catch (_) {}
+      errorBox.className = "error";
+      errorBox.textContent = msg;
+    });
+  </script>
 </body>
 </html>

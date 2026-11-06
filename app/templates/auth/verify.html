@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Verify email · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Verify your email</h1>
+<form hx-post="/auth/verify" hx-ext="json-enc" hx-swap="none" hx-trigger="load, submit"
+      data-success-message="Email verified. Thanks!">
+  <input type="hidden" name="token" value="{{ token }}">
+  <p class="error" role="status">Verifying…</p>
+</form>
+<p><a href="/">Continue</a></p>
+{% endblock %}

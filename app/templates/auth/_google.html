@@ -1,0 +1,7 @@
+{% if google_enabled %}
+<p>or</p>
+<button type="button" onclick="
+  fetch('/auth/google/authorize', {credentials: 'same-origin'})
+    .then(r => r.json()).then(d => { window.location = d.authorization_url; });
+">Continue with Google</button>
+{% endif %}
