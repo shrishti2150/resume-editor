@@ -43,6 +43,7 @@ NOT_USER_OWNED = {
 CROSS_USER_COVERAGE = {
     "resume": "test_repo_blocks_cross_user_resume_access",
     "version": "test_repo_blocks_cross_user_version_access",
+    "resume_import": "test_repo_blocks_cross_user_import_access",
 }
 
 
@@ -252,3 +253,15 @@ def test_deleting_a_user_deletes_their_data() -> None:
         s.execute(delete(User).where(User.id == user.id))  # type: ignore[arg-type]
         s.commit()
         assert s.scalars(select(Resume)).all() == []
+
+
+async def test_repo_blocks_cross_user_import_access() -> None:
+    from app.importers import repo as imports
+
+    async with AsyncSessionLocal() as session:
+        alice, bob = await _two_users(session)
+        item = await imports.create_import(session, alice, "cv", sample_resume(), None)
+        assert await imports.get_import(session, bob, item.id) is None
+        assert await imports.save_import(session, bob, item.id, "stolen", set()) is None
+        assert await imports.discard_import(session, bob, item.id) is False
+        assert await imports.get_import(session, alice, item.id) is not None

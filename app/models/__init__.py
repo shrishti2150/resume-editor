@@ -3,8 +3,18 @@
 from app.db import Base
 from app.models.ownership import UserOwned, install_user_scope_guard
 from app.models.resume import Resume, Version
+from app.models.resume_import import ResumeImport
 from app.models.user import AccessToken, OAuthAccount, User
 
 install_user_scope_guard()
 
-__all__ = ["AccessToken", "Base", "OAuthAccount", "Resume", "User", "UserOwned", "Version"]
+__all__ = [
+    "AccessToken",
+    "Base",
+    "OAuthAccount",
+    "Resume",
+    "ResumeImport",
+    "User",
+    "UserOwned",
+    "Version",
+]

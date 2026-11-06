@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Review import · {{ app_name }}{% endblock %}
+{% block body_class %}wide{% endblock %}
+{% block head %}
+<style>
+  .review { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 1.5rem; }
+  @media (max-width: 900px) { .review { grid-template-columns: 1fr; } }
+  .sections { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+  .sections li { border: 1px solid #ddd; border-radius: .5rem; padding: .5rem .75rem; }
+  .sections li.flag { border-color: #d9a400; background: #fffbea; }
+  .sections label { display: flex; gap: .5rem; align-items: baseline; }
+  .badge { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; background: #eef; padding: .1rem .4rem; border-radius: .25rem; }
+  .review-list { margin: .4rem 0 0 1.5rem; font-size: .9rem; }
+  .preview-pane { background: #f3f3f3; padding: 1rem; border-radius: .5rem; align-self: start; }
+  .page { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); padding: 2.2rem 2.4rem; }
+  .actions { display: flex; gap: .5rem; align-items: center; }
+</style>
+{% endblock %}
+{% block content %}
+<main>
+  <p><a href="/">← My resumes</a></p>
+  <h1>Review your imported resume</h1>
+  <p>Check what we found in <strong>{{ item.filename }}</strong>. Untick anything you don't want, then save.
+     You can edit everything afterwards.</p>
+
+  <div class="review">
+    <div>
+      <form method="post" action="/imports/{{ item.id }}/save" id="save-form">
+        <label>Resume name
+          <input name="name" value="{{ default_name }}" maxlength="100" required>
+        </label>
+        <p><strong>Contact:</strong>
+          {{ doc.contact.name or "no name found" }}{% if doc.contact.email %} · {{ doc.contact.email }}{% endif %}</p>
+        <ul class="sections">
+          {% for s in doc.sections %}
+            {% set flagged = s.id == item.needs_review_section_id %}
+            <li class="{{ 'flag' if flagged }}">
+              <label>
+                <input type="checkbox" name="keep" value="{{ s.id }}" checked>
+                <span><strong>{{ s.title }}</strong>
+                  <span class="badge">{{ section_labels[s.type] }}</span>
+                  <span class="muted">{{ summarize(s) }}</span></span>
+              </label>
+              {% if flagged %}
+                <p class="muted">We couldn't confidently place this text. If you keep it, it's saved <strong>hidden</strong>
+                  (not shown in the preview or exports) so you can move it into the right sections in the editor.</p>
+                <ul class="review-list">
+                  {% for b in s.entries[0].bullets %}<li>{{ b.text }}</li>{% endfor %}
+                </ul>
+              {% endif %}
+            </li>
+          {% else %}
+            <li>No sections were found. You can still save the contact details and build the rest in the editor.</li>
+          {% endfor %}
+        </ul>
+        <p class="actions">
+          <button type="submit">Save resume</button>
+        </p>
+      </form>
+      <form method="post" action="/imports/{{ item.id }}/discard"
+            onsubmit="return confirm('Discard this import?')">
+        <button type="submit">Discard</button>
+      </form>
+    </div>
+    <aside class="preview-pane" aria-label="Preview">
+      <div class="page">{{ preview }}</div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

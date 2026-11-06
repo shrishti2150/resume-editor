@@ -10,6 +10,19 @@ os.environ["SECRET_KEY"] = "test-secret-key-not-for-production-use"
 os.environ["COOKIE_SECURE"] = "false"  # the test client talks plain http
 os.environ["GOOGLE_CLIENT_ID"] = "test-google-client-id"
 os.environ["GOOGLE_CLIENT_SECRET"] = "test-google-client-secret"
+# Real AI credentials in the shell must never reach tests (they'd make live calls).
+for _var in (
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_PROFILE",
+):
+    os.environ.pop(_var, None)
+
+from app.config import Settings  # noqa: E402
+
+# Tests must not depend on a developer's local .env (API keys, gateway URLs, limits).
+Settings.model_config["env_file"] = None
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402

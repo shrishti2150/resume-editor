@@ -6,12 +6,15 @@ requires-python = ">=3.12"
 dependencies = [
     "aiosqlite>=0.22.1",
     "alembic>=1.20.1",
+    "anthropic>=2.6.0",
     "email-validator>=2.3.0",
     "fastapi>=0.162.0",
     "fastapi-users[sqlalchemy]>=15.0.5",
     "httpx-oauth>=0.17.0",
     "jinja2>=3.1.6",
+    "pdfplumber>=0.11.10",
     "pydantic-settings>=2.16.2",
+    "python-docx>=1.2.0",
     "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.54.0",
 ]

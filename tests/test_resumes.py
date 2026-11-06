@@ -45,7 +45,7 @@ async def test_empty_state_guides_user(client: httpx.AsyncClient) -> None:
     page = (await client.get("/")).text
     assert "No resumes yet" in page
     assert "Create from scratch" in page
-    assert "Import" in page
+    assert "/imports/new" in page
 
 
 async def test_create_lists_name_date_and_version(client: httpx.AsyncClient) -> None:
