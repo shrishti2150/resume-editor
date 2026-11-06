@@ -3,14 +3,13 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Form, HTTPException, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Form, HTTPException, status
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, StringConstraints, ValidationError
 
 from app.auth.users import CurrentUser
 from app.db import AsyncSessionDep
 from app.resume import repo
-from app.routes.pages import render
 
 router = APIRouter(prefix="/resumes")
 
@@ -46,16 +45,6 @@ async def create(
     clean = _parse_name(name.strip() or "Untitled resume")
     resume = await repo.create_resume(session, user.id, clean)
     return RedirectResponse(f"/resumes/{resume.id}", status_code=status.HTTP_303_SEE_OTHER)
-
-
-@router.get("/{resume_id}", response_class=HTMLResponse)
-async def open_resume(
-    request: Request, resume_id: uuid.UUID, user: CurrentUser, session: AsyncSessionDep
-) -> HTMLResponse:
-    resume = await repo.get_resume(session, user.id, resume_id)
-    if resume is None:
-        raise _not_found()
-    return render(request, "resumes/open.html", user=user, resume=resume)
 
 
 @router.post("/{resume_id}/rename")

@@ -6,6 +6,7 @@ so IDs can't be probed.
 """
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -128,3 +129,37 @@ async def delete_resume(session: AsyncSession, user_id: uuid.UUID, resume_id: uu
     await session.execute(delete(Resume).where(Resume.id == resume_id, Resume.user_id == user_id))
     await session.commit()
     return True
+
+
+def prune_settings(settings: ResumeSettings, doc: ResumeDocument) -> ResumeSettings:
+    """Drop settings references to sections/entries that no longer exist."""
+    section_ids = set(doc.section_ids())
+    entry_ids = {e.id for s in doc.sections for e in getattr(s, "entries", [])}
+    return settings.model_copy(
+        update={
+            "section_order": [i for i in settings.section_order if i in section_ids],
+            "hidden_ids": settings.hidden_ids & (section_ids | entry_ids),
+            "locked_section_ids": settings.locked_section_ids & section_ids,
+        }
+    )
+
+
+async def save_content(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    transform: Callable[[ResumeDocument], ResumeDocument],
+) -> Resume | None:
+    """Apply a pure edit to the resume's draft and save it.
+
+    ``transform`` may raise (EditError / ValidationError); nothing is saved then.
+    Returns None if the resume doesn't exist or isn't the user's.
+    """
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None:
+        return None
+    new_content = transform(resume.content)
+    resume.content = new_content
+    resume.settings = prune_settings(resume.settings, new_content)
+    await session.commit()
+    return resume
