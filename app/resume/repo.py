@@ -1,0 +1,130 @@
+"""User-scoped data access for resumes and versions.
+
+Every function takes the owner's ``user_id`` and filters on it. Looking up another
+user's resume behaves exactly like looking up one that doesn't exist (None / 404),
+so IDs can't be probed.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from app.models.resume import Resume, Version
+from app.schemas.resume import ResumeDocument, ResumeSettings
+
+
+@dataclass(frozen=True)
+class ResumeSummary:
+    id: uuid.UUID
+    name: str
+    updated_at: datetime
+    latest_version_name: str | None
+
+
+async def list_resumes(session: AsyncSession, user_id: uuid.UUID) -> list[ResumeSummary]:
+    """User's resumes, most recently edited first, with their latest version's name."""
+    latest = aliased(Version)
+    latest_name = (
+        select(latest.name)
+        .where(latest.resume_id == Resume.id, latest.user_id == user_id)
+        .order_by(latest.created_at.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    rows = await session.execute(
+        select(Resume.id, Resume.name, Resume.updated_at, latest_name)
+        .where(Resume.user_id == user_id)
+        .order_by(Resume.updated_at.desc())
+    )
+    return [ResumeSummary(*row) for row in rows.all()]
+
+
+async def get_resume(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID
+) -> Resume | None:
+    result = await session.execute(
+        select(Resume).where(Resume.id == resume_id, Resume.user_id == user_id)
+    )
+    return result.scalar_one_or_none()
+
+
+async def _snapshot(session: AsyncSession, resume: Resume, name: str, note: str = "") -> Version:
+    version = Version(
+        user_id=resume.user_id,
+        resume_id=resume.id,
+        name=name,
+        note=note,
+        content=resume.content,
+        settings=resume.settings,
+    )
+    session.add(version)
+    await session.flush()
+    resume.current_version_id = version.id
+    return version
+
+
+async def create_resume(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    name: str,
+    content: ResumeDocument | None = None,
+    settings: ResumeSettings | None = None,
+) -> Resume:
+    """Create a resume and its first version snapshot."""
+    resume = Resume(
+        user_id=user_id,
+        name=name,
+        content=content or ResumeDocument(),
+        settings=settings or ResumeSettings(),
+    )
+    session.add(resume)
+    await session.flush()
+    await _snapshot(session, resume, "Original")
+    await session.commit()
+    return resume
+
+
+async def rename_resume(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, name: str
+) -> Resume | None:
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None:
+        return None
+    resume.name = name
+    await session.commit()
+    return resume
+
+
+async def duplicate_resume(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, name: str
+) -> Resume | None:
+    """Copy the current draft into a new resume (version history is not copied)."""
+    source = await get_resume(session, user_id, resume_id)
+    if source is None:
+        return None
+    return await create_resume(
+        session,
+        user_id,
+        name,
+        content=source.content.model_copy(deep=True),
+        settings=source.settings.model_copy(deep=True),
+    )
+
+
+async def delete_resume(session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID) -> bool:
+    """Delete a resume and all of its versions. Returns False if not found / not owned."""
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None:
+        return False
+    resume.current_version_id = None
+    await session.flush()
+    await session.execute(
+        delete(Version).where(Version.resume_id == resume_id, Version.user_id == user_id)
+    )
+    await session.execute(delete(Resume).where(Resume.id == resume_id, Resume.user_id == user_id))
+    await session.commit()
+    return True
