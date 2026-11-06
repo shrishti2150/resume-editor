@@ -26,3 +26,12 @@ def test_sqlite_pragmas_enabled() -> None:
         assert conn.execute(text("PRAGMA foreign_keys")).scalar() == 1
         assert conn.execute(text("PRAGMA journal_mode")).scalar() == "wal"
         assert conn.execute(text("PRAGMA busy_timeout")).scalar() == 5000
+
+
+def test_tests_ignore_local_env_file() -> None:
+    # A developer's .env (real API keys, gateway URL, limits) must never leak into tests.
+    settings = get_settings()
+    assert settings.anthropic_auth_token is None
+    assert settings.anthropic_base_url is None
+    assert settings.ai_server_fallback is True
+    assert settings.ai_import_max_tokens == 16000
