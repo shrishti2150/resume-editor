@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Create account · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Create an account</h1>
+<form hx-post="/auth/register" hx-ext="json-enc" hx-swap="none"
+      data-success-message="Account created. Check your email to verify your address, then log in.">
+  <label>Email <input type="email" name="email" autocomplete="email" required></label>
+  <label>Password <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+  <p class="error" role="alert"></p>
+  <button type="submit">Create account</button>
+</form>
+{% include "auth/_google.html" %}
+<p>Already have an account? <a href="/login">Log in</a></p>
+{% endblock %}

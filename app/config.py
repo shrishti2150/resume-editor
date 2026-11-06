@@ -15,6 +15,19 @@ class Settings(BaseSettings):
     secret_key: SecretStr = SecretStr("change-me")
     anthropic_api_key: SecretStr | None = None
 
+    # Public base URL, used to build links in verification / reset emails.
+    base_url: str = "http://localhost:8000"
+
+    # Auth sessions (RE-13)
+    session_lifetime_seconds: int = 60 * 60 * 24 * 7  # 7 days
+    cookie_secure: bool = True  # set false for local http dev
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+
+    @property
+    def google_oauth_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
 
 @lru_cache
 def get_settings() -> Settings:

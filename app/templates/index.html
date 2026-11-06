@@ -3,5 +3,17 @@
 <main>
   <h1>{{ app_name }}</h1>
   <p>Build, tailor and export your resume.</p>
+  {% if user %}
+    {% if not user.is_verified %}
+      <form hx-post="/auth/request-verify-token" hx-ext="json-enc" hx-swap="none"
+            data-success-message="Verification email sent.">
+        <input type="hidden" name="email" value="{{ user.email }}">
+        <p>Your email isn't verified yet. <button type="submit">Resend verification email</button></p>
+        <p class="error" role="status"></p>
+      </form>
+    {% endif %}
+  {% else %}
+    <p><a class="button" href="/login">Log in</a> or <a href="/register">create an account</a>.</p>
+  {% endif %}
 </main>
 {% endblock %}
