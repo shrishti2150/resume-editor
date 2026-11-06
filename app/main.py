@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 
 from app.config import get_settings
-from app.routes import health, pages, resumes
+from app.routes import editor, health, pages, resumes
 from app.routes.auth import build_auth_router
 
 
@@ -13,6 +13,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(build_auth_router())
     app.include_router(resumes.router)
+    app.include_router(editor.router)
     app.include_router(pages.router)
     return app
 

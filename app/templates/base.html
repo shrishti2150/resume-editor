@@ -22,9 +22,11 @@
     .error { color: #b00020; min-height: 1.25rem; }
     .notice { color: #1b5e20; }
     nav { display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem; }
+    body.wide { max-width: 96rem; }
   </style>
+  {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <nav>
     <a href="/"><strong>{{ app_name }}</strong></a>
     {% if user %}

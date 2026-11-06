@@ -1,0 +1,115 @@
+{#- Editor panel: one autosaving form per node, plus structural controls. -#}
+{% set rid = resume.id %}
+
+{% macro field(node, spec) %}
+  {% set value = display_value(node, spec) %}
+  {% set fid = "f-" ~ node.id ~ "-" ~ spec.name %}
+  {% if spec.kind == "checkbox" %}
+    <label class="check"><input type="checkbox" id="{{ fid }}" name="{{ spec.name }}" {% if value %}checked{% endif %}> {{ spec.label }}</label>
+  {% elif spec.kind == "rich" %}
+    <div class="field rich">
+      <div class="rich-head">
+        <label for="{{ fid }}">{{ spec.label }}</label>
+        <span class="toolbar" role="toolbar" aria-label="Formatting">
+          <button type="button" data-wrap="**" title="Bold (Ctrl+B)"><strong>B</strong></button>
+          <button type="button" data-wrap="*" title="Italic (Ctrl+I)"><em>I</em></button>
+        </span>
+      </div>
+      <textarea id="{{ fid }}" name="{{ spec.name }}" rows="{{ 3 if spec.name == 'content' else 2 }}" data-rich placeholder="{{ spec.placeholder }}">{{ value }}</textarea>
+    </div>
+  {% else %}
+    <div class="field">
+      <label for="{{ fid }}">{{ spec.label }}</label>
+      <input id="{{ fid }}" name="{{ spec.name }}" value="{{ value }}" placeholder="{{ spec.placeholder }}"
+             {% if spec.kind == "email" %}type="email"{% elif spec.kind == "url" %}type="url"{% else %}type="text"{% endif %}>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro node_form(node, cls="") %}
+  <form class="node {{ cls }}" data-node="{{ node.id }}"
+        hx-post="/resumes/{{ rid }}/nodes/{{ node.id }}"
+        hx-trigger="input changed delay:700ms, change, save-now"
+        hx-swap="none" autocomplete="off">
+    {% for spec in specs_for(node) %}{{ field(node, spec) }}{% endfor %}
+  </form>
+{% endmacro %}
+
+{% macro controls(node, what, first, last) %}
+  <span class="controls">
+    <button type="button" class="structural" title="Move {{ what }} up" aria-label="Move {{ what }} up"
+            hx-post="/resumes/{{ rid }}/nodes/{{ node.id }}/move" hx-vals='{"delta": -1}'
+            hx-target="#editor" hx-swap="outerHTML" {% if first %}disabled{% endif %}>↑</button>
+    <button type="button" class="structural" title="Move {{ what }} down" aria-label="Move {{ what }} down"
+            hx-post="/resumes/{{ rid }}/nodes/{{ node.id }}/move" hx-vals='{"delta": 1}'
+            hx-target="#editor" hx-swap="outerHTML" {% if last %}disabled{% endif %}>↓</button>
+    <button type="button" class="structural danger" title="Delete {{ what }}" aria-label="Delete {{ what }}"
+            hx-post="/resumes/{{ rid }}/nodes/{{ node.id }}/delete"
+            hx-confirm="Delete this {{ what }}?"
+            hx-target="#editor" hx-swap="outerHTML">✕</button>
+  </span>
+{% endmacro %}
+
+{% macro add_button(node) %}
+  {% set label = child_label(node) %}
+  {% if label %}
+    <button type="button" class="structural add"
+            hx-post="/resumes/{{ rid }}/nodes/{{ node.id }}/children"
+            hx-target="#editor" hx-swap="outerHTML">+ {{ label }}</button>
+  {% endif %}
+{% endmacro %}
+
+<div id="editor" hx-sync="this:queue all">
+  <section class="card">
+    <h2 class="card-title">Contact</h2>
+    {{ node_form(doc.contact, "grid") }}
+    {% for link in doc.contact.links %}
+      <div class="row">
+        {{ node_form(link, "grid inline-node") }}
+        {{ controls(link, "link", loop.first, loop.last) }}
+      </div>
+    {% endfor %}
+    {{ add_button(doc.contact) }}
+  </section>
+
+  {% for s in doc.sections %}
+    <section class="card" data-section="{{ s.id }}">
+      <div class="card-head">
+        <span class="badge">{{ section_labels[s.type] }}</span>
+        {% if s.id in hidden %}<span class="badge muted">hidden</span>{% endif %}
+        {{ controls(s, "section", loop.first, loop.last) }}
+      </div>
+      {{ node_form(s) }}
+
+      {% for e in s.entries | default([]) %}
+        <div class="entry-card">
+          <div class="card-head">
+            <span class="muted">#{{ loop.index }}</span>
+            {{ controls(e, "entry", loop.first, loop.last) }}
+          </div>
+          {{ node_form(e, "grid") }}
+          {% if e.bullets is defined %}
+            <ul class="bullets">
+              {% for b in e.bullets %}
+                <li class="row">
+                  {{ node_form(b, "bullet") }}
+                  {{ controls(b, "bullet", loop.first, loop.last) }}
+                </li>
+              {% endfor %}
+            </ul>
+            {{ add_button(e) }}
+          {% endif %}
+        </div>
+      {% endfor %}
+      {{ add_button(s) }}
+    </section>
+  {% endfor %}
+
+  <form class="card add-section" hx-post="/resumes/{{ rid }}/sections" hx-target="#editor" hx-swap="outerHTML">
+    <label for="add-section-type">Add a section</label>
+    <select id="add-section-type" name="section_type">
+      {% for key, label in section_labels.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="structural">+ Add section</button>
+  </form>
+</div>

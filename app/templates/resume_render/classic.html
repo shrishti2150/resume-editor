@@ -1,0 +1,81 @@
+<style>
+  .resume-classic { font-family: Georgia, "Times New Roman", serif; color: #111; font-size: 10.5pt; line-height: 1.35; }
+  .resume-classic header { text-align: center; margin-bottom: .75em; }
+  .resume-classic h1 { font-size: 20pt; margin: 0; letter-spacing: .02em; }
+  .resume-classic .headline { font-size: 11pt; margin: .15em 0; }
+  .resume-classic .contact-line { font-size: 9.5pt; color: #333; }
+  .resume-classic .contact-line span + span::before { content: " · "; }
+  .resume-classic a { color: inherit; }
+  .resume-classic section { margin-top: .8em; }
+  .resume-classic h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .08em;
+    border-bottom: 1px solid #444; margin: 0 0 .35em; padding-bottom: .1em; }
+  .resume-classic .entry { margin-bottom: .5em; break-inside: avoid; }
+  .resume-classic .entry-head { display: flex; justify-content: space-between; gap: 1em; }
+  .resume-classic .entry-head .when { white-space: nowrap; color: #333; }
+  .resume-classic .sub { font-style: italic; }
+  .resume-classic ul { margin: .2em 0 0 1.1em; padding: 0; }
+  .resume-classic li { margin: .1em 0; }
+  .resume-classic p { margin: .2em 0; }
+  .resume-classic .skills-line strong { font-weight: 600; }
+</style>
+<article class="resume-classic">
+  {% set c = doc.contact %}
+  <header>
+    {% if c.name %}<h1>{{ c.name }}</h1>{% endif %}
+    {% if c.headline %}<p class="headline">{{ c.headline }}</p>{% endif %}
+    <p class="contact-line">
+      {%- if c.email %}<span><a href="mailto:{{ c.email }}">{{ c.email }}</a></span>{% endif -%}
+      {%- if c.phone %}<span>{{ c.phone }}</span>{% endif -%}
+      {%- if c.location %}<span>{{ c.location }}</span>{% endif -%}
+      {%- for link in c.links %}<span><a href="{{ link.url }}">{{ link.label }}</a></span>{% endfor -%}
+    </p>
+  </header>
+
+  {% macro bullets(entry) %}
+    {% if entry.bullets %}
+      <ul>{% for b in entry.bullets %}<li>{{ b.text | rich }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endmacro %}
+
+  {% macro entry_head(title, sub, when, where="") %}
+    <div class="entry-head">
+      <div><strong>{{ title }}</strong>{% if sub %}{% if title %}, {% endif %}<span class="sub">{{ sub }}</span>{% endif %}{% if where %} — {{ where }}{% endif %}</div>
+      {% if when %}<div class="when">{{ when }}</div>{% endif %}
+    </div>
+  {% endmacro %}
+
+  {% for s in sections %}
+  <section>
+    <h2>{{ s.title }}</h2>
+    {% if s.type == "summary" %}
+      {% if s.content %}<p>{{ s.content | rich }}</p>{% endif %}
+    {% else %}
+      {% for e in s.entries if e.id not in hidden %}
+      <div class="entry">
+        {% if s.type == "experience" %}
+          {{ entry_head(e.title, e.organization, e | date_range, e.location) }}
+          {{ bullets(e) }}
+        {% elif s.type == "education" %}
+          {% set degree = [e.degree, e.field_of_study] | select | join(", ") %}
+          {{ entry_head(e.institution, degree, e | date_range, e.location) }}
+          {% if e.grade %}<p>{{ e.grade }}</p>{% endif %}
+          {{ bullets(e) }}
+        {% elif s.type == "skills" %}
+          <p class="skills-line">{% if e.category %}<strong>{{ e.category }}:</strong> {% endif %}{{ e.skills | join(", ") }}</p>
+        {% elif s.type == "projects" %}
+          {% set name %}{% if e.url %}<a href="{{ e.url }}">{{ e.name }}</a>{% else %}{{ e.name }}{% endif %}{% endset %}
+          {{ entry_head(name, e.role, e | date_range) }}
+          {{ bullets(e) }}
+        {% elif s.type == "certifications" %}
+          {% set when = e.issued | fmt_date if e.issued else "" %}
+          {{ entry_head(e.name, e.issuer, when) }}
+        {% else %}
+          {{ entry_head(e.heading, e.subheading, e | date_range, e.location) }}
+          {{ bullets(e) }}
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% endif %}
+  </section>
+  {% endfor %}
+</article>
