@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     # Resume import (RE-18)
     import_max_bytes: int = 5 * 1024 * 1024
     ai_imports_per_hour: int = 10
+    ai_import_max_tokens: int = 16000  # output cap per import; lower if a gateway key limits spend
 
     # Public base URL, used to build links in verification / reset emails.
     base_url: str = "http://localhost:8000"

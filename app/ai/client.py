@@ -60,7 +60,7 @@ async def parse_resume_text(client: anthropic.AsyncAnthropic, text: str) -> Pars
     try:
         response = await client.beta.messages.parse(
             model=settings.anthropic_model,
-            max_tokens=16000,
+            max_tokens=settings.ai_import_max_tokens,
             system=load_prompt(IMPORT_PROMPT),
             messages=[
                 {
