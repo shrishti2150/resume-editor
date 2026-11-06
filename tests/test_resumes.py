@@ -5,11 +5,10 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
 
-from app.db import engine
 from app.models.resume import ImmutableVersionError, Resume, Version
 from app.resume.samples import sample_resume
+from tests.conftest import admin_session
 from tests.test_auth import login, register
 
 
@@ -27,7 +26,7 @@ async def create(client: httpx.AsyncClient, name: str) -> uuid.UUID:
 
 
 def count(model: type[Resume] | type[Version]) -> int:
-    with Session(engine) as s:
+    with admin_session() as s:
         return s.scalar(select(func.count()).select_from(model)) or 0
 
 
@@ -56,7 +55,7 @@ async def test_create_lists_name_date_and_version(client: httpx.AsyncClient) -> 
     assert "No resumes yet" not in page
     assert f'href="/resumes/{resume_id}">Product Manager</a>' in page
     assert "Original" in page  # latest version
-    with Session(engine) as s:
+    with admin_session() as s:
         resume = s.get_one(Resume, resume_id)
         assert re.search(resume.updated_at.strftime("%b %d, %Y"), page)
         assert resume.current_version_id is not None
@@ -100,14 +99,14 @@ async def test_duplicate_copies_content_into_new_resume(
     await signed_in(client)
     resume_id = await create(client, "Original resume")
     doc = sample_resume()
-    with Session(engine) as s:
+    with admin_session() as s:
         s.execute(update(Resume).where(Resume.id == resume_id).values(content=doc))
         s.commit()
 
     resp = await client.post(f"/resumes/{resume_id}/duplicate")
     assert resp.status_code == 303
     assert "Copy of Original resume" in (await client.get("/")).text
-    with Session(engine) as s:
+    with admin_session() as s:
         copy = s.scalars(select(Resume).where(Resume.id != resume_id)).one()
         assert copy.name == "Copy of Original resume"
         assert copy.content == doc
@@ -125,7 +124,7 @@ async def test_delete_removes_resume_and_versions(client: httpx.AsyncClient) -> 
     page = (await client.get("/")).text
     assert "Delete me" not in page and "Keep me" in page
     assert (await client.get(f"/resumes/{gone}")).status_code == 404
-    with Session(engine) as s:
+    with admin_session() as s:
         assert s.scalars(select(Version.resume_id)).all() == [keep]
 
 
@@ -180,7 +179,7 @@ async def test_users_cannot_see_or_touch_each_others_resumes(app: FastAPI) -> No
 async def test_versions_are_immutable(client: httpx.AsyncClient) -> None:
     await signed_in(client)
     await create(client, "Mine")
-    with Session(engine) as s:
+    with admin_session() as s:
         version = s.scalars(select(Version)).one()
         version.name = "tampered"
         with pytest.raises(ImmutableVersionError):

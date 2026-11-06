@@ -22,6 +22,6 @@ jobs:
       - name: Type check
         run: uv run mypy app
       - name: Migrations apply cleanly
-        run: uv run alembic upgrade head
+        run: uv run alembic upgrade head && uv run alembic check
       - name: Tests
         run: uv run pytest
