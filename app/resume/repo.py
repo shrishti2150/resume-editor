@@ -163,3 +163,15 @@ async def save_content(
     resume.settings = prune_settings(resume.settings, new_content)
     await session.commit()
     return resume
+
+
+async def set_template(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, template: str
+) -> Resume | None:
+    """Change only the presentation template; content is untouched."""
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None:
+        return None
+    resume.settings = resume.settings.model_copy(update={"template": template})
+    await session.commit()
+    return resume

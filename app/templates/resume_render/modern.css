@@ -1,0 +1,21 @@
+/* Modern: clean sans-serif, left-aligned header, accent-coloured headings. */
+.resume-modern { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1f2328; font-size: 10pt; line-height: 1.4; }
+.resume-modern header { text-align: left; margin-bottom: 1em; padding-bottom: .6em; border-bottom: 2px solid #1f5fa8; }
+.resume-modern h1 { font-size: 22pt; font-weight: 600; margin: 0; color: #12355f; }
+.resume-modern .headline { font-size: 11.5pt; margin: .1em 0 .3em; color: #1f5fa8; }
+.resume-modern .contact-line { font-size: 9pt; color: #444; margin: 0; }
+.resume-modern .contact-line span + span::before { content: "  |  "; color: #999; }
+.resume-modern a { color: inherit; text-decoration: none; }
+.resume-modern section { margin-top: 1em; }
+.resume-modern h2 { font-size: 10.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+  color: #1f5fa8; margin: 0 0 .4em; }
+.resume-modern .entry { margin-bottom: .6em; break-inside: avoid; }
+.resume-modern .entry-head { display: flex; justify-content: space-between; gap: 1em; }
+.resume-modern .entry-head strong { font-weight: 600; }
+.resume-modern .entry-head .when { white-space: nowrap; color: #555; font-size: 9.5pt; }
+.resume-modern .sub { color: #444; }
+.resume-modern ul { margin: .25em 0 0 1.1em; padding: 0; }
+.resume-modern li { margin: .12em 0; }
+.resume-modern li::marker { color: #1f5fa8; }
+.resume-modern p { margin: .2em 0; }
+.resume-modern .skills-line strong { font-weight: 600; color: #12355f; }

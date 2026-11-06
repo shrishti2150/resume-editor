@@ -1,0 +1,19 @@
+/* Compact: dense sans-serif for fitting more on a page; inline header. */
+.resume-compact { font-family: Calibri, "Helvetica Neue", Arial, sans-serif; color: #111; font-size: 9.5pt; line-height: 1.25; }
+.resume-compact header { margin-bottom: .5em; }
+.resume-compact h1 { font-size: 16pt; margin: 0; display: inline; }
+.resume-compact .headline { display: inline; font-size: 10.5pt; margin: 0 0 0 .5em; color: #333; }
+.resume-compact .contact-line { font-size: 9pt; color: #333; margin: .15em 0 0; }
+.resume-compact .contact-line span + span::before { content: " · "; }
+.resume-compact a { color: inherit; }
+.resume-compact section { margin-top: .55em; }
+.resume-compact h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: .06em;
+  border-bottom: .5px solid #888; margin: 0 0 .2em; padding-bottom: .05em; }
+.resume-compact .entry { margin-bottom: .3em; break-inside: avoid; }
+.resume-compact .entry-head { display: flex; justify-content: space-between; gap: .75em; }
+.resume-compact .entry-head .when { white-space: nowrap; color: #333; }
+.resume-compact .sub { font-style: italic; }
+.resume-compact ul { margin: .1em 0 0 1em; padding: 0; }
+.resume-compact li { margin: .05em 0; }
+.resume-compact p { margin: .1em 0; }
+.resume-compact .skills-line strong { font-weight: 700; }

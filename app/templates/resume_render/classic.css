@@ -1,0 +1,19 @@
+/* Classic: serif, centred header, ruled headings. */
+.resume-classic { font-family: Georgia, "Times New Roman", serif; color: #111; font-size: 10.5pt; line-height: 1.35; }
+.resume-classic header { text-align: center; margin-bottom: .75em; }
+.resume-classic h1 { font-size: 20pt; margin: 0; letter-spacing: .02em; }
+.resume-classic .headline { font-size: 11pt; margin: .15em 0; }
+.resume-classic .contact-line { font-size: 9.5pt; color: #333; }
+.resume-classic .contact-line span + span::before { content: " · "; }
+.resume-classic a { color: inherit; }
+.resume-classic section { margin-top: .8em; }
+.resume-classic h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .08em;
+  border-bottom: 1px solid #444; margin: 0 0 .35em; padding-bottom: .1em; }
+.resume-classic .entry { margin-bottom: .5em; break-inside: avoid; }
+.resume-classic .entry-head { display: flex; justify-content: space-between; gap: 1em; }
+.resume-classic .entry-head .when { white-space: nowrap; color: #333; }
+.resume-classic .sub { font-style: italic; }
+.resume-classic ul { margin: .2em 0 0 1.1em; padding: 0; }
+.resume-classic li { margin: .1em 0; }
+.resume-classic p { margin: .2em 0; }
+.resume-classic .skills-line strong { font-weight: 600; }

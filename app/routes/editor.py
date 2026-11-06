@@ -20,7 +20,7 @@ from app.db import AsyncSessionDep
 from app.models.resume import Resume
 from app.resume import edit, repo
 from app.resume.fields import FIELD_SPECS, describe_error, display_value, specs_for
-from app.resume.render import render_resume
+from app.resume.render import DEFAULT_TEMPLATE, TEMPLATES, render_resume
 from app.routes.pages import render, templates
 from app.schemas.resume import ResumeDocument
 
@@ -56,6 +56,10 @@ def _editor_context(resume: Resume) -> dict[str, Any]:
         "child_label": _child_label,
         "section_labels": edit.SECTION_LABELS,
         "preview": render_resume(resume.content, resume.settings),
+        "templates": TEMPLATES.values(),
+        "current_template": resume.settings.template
+        if resume.settings.template in TEMPLATES
+        else DEFAULT_TEMPLATE,
     }
 
 
@@ -130,6 +134,22 @@ async def save_node(
 
 
 # --- structure ----------------------------------------------------------------------
+
+
+@router.post("/{resume_id}/template", response_model=None)
+async def set_template(
+    request: Request,
+    resume_id: uuid.UUID,
+    user: CurrentUser,
+    session: AsyncSessionDep,
+    template: Annotated[str, Form()],
+) -> HTMLResponse | JSONResponse:
+    if template not in TEMPLATES:
+        return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown template.")
+    resume = await repo.set_template(session, user.id, resume_id, template)
+    if resume is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
+    return _preview_only(request, resume)
 
 
 @router.post("/{resume_id}/sections", response_model=None)
