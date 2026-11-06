@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/app.db"
     secret_key: SecretStr = SecretStr("change-me")
     anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-sonnet-5-5"
+
+    # Resume import (RE-18)
+    import_max_bytes: int = 5 * 1024 * 1024
+    ai_imports_per_hour: int = 10
 
     # Public base URL, used to build links in verification / reset emails.
     base_url: str = "http://localhost:8000"
