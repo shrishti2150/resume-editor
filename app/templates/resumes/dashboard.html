@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}My resumes · {{ app_name }}{% endblock %}
+{% block content %}
+<main>
+  {% if not user.is_verified %}
+    <form hx-post="/auth/request-verify-token" hx-ext="json-enc" hx-swap="none"
+          data-success-message="Verification email sent.">
+      <input type="hidden" name="email" value="{{ user.email }}">
+      <p>Your email isn't verified yet. <button type="submit">Resend verification email</button></p>
+      <p class="error" role="status"></p>
+    </form>
+  {% endif %}
+
+  <h1>My resumes</h1>
+
+  {% if resumes %}
+    <form class="inline" method="post" action="/resumes">
+      <input name="name" placeholder="New resume name" maxlength="100" aria-label="New resume name">
+      <button type="submit">+ New resume</button>
+    </form>
+
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Last edited</th><th>Latest version</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for r in resumes %}
+        <tr>
+          <td><a href="/resumes/{{ r.id }}">{{ r.name }}</a></td>
+          <td class="muted" title="{{ r.updated_at.isoformat() }}">{{ r.updated_at.strftime("%b %d, %Y") }}</td>
+          <td class="muted">{{ r.latest_version_name or "—" }}</td>
+          <td>
+            <details>
+              <summary>Rename</summary>
+              <form class="inline" method="post" action="/resumes/{{ r.id }}/rename">
+                <input name="name" value="{{ r.name }}" maxlength="100" required aria-label="New name">
+                <button type="submit">Save</button>
+              </form>
+            </details>
+            <form class="inline" method="post" action="/resumes/{{ r.id }}/duplicate">
+              <button type="submit">Duplicate</button>
+            </form>
+            <form class="inline" method="post" action="/resumes/{{ r.id }}/delete"
+                  data-confirm="Delete “{{ r.name }}” and all its versions? This can't be undone."
+                  onsubmit="return confirm(this.dataset.confirm)">
+              <button type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">
+      <h2>No resumes yet</h2>
+      <p>Start a new resume from scratch, or import one you already have.</p>
+      <form method="post" action="/resumes">
+        <input name="name" placeholder="e.g. Product Manager resume" maxlength="100" aria-label="Resume name">
+        <button type="submit">Create from scratch</button>
+      </form>
+      <p class="muted">Import from PDF or Word: coming soon.</p>
+    </div>
+  {% endif %}
+</main>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ resume.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<main>
+  <p><a href="/">← My resumes</a></p>
+  <h1>{{ resume.name }}</h1>
+  <p class="muted">The editor is coming soon. For now this page confirms the resume opens.</p>
+</main>
+{% endblock %}
