@@ -1,9 +1,15 @@
 """The single resume renderer shared by the live preview and (RE-32) PDF export.
 
+Every template uses the same single-column, ATS-friendly markup
+(``resume_render/_body.html``); a template is only a stylesheet
+(``resume_render/<id>.css``, scoped to ``.resume-<id>``). So switching templates can
+never drop, reorder or alter content, and preview and export render identical HTML.
+
 Hidden sections/entries are skipped and sections follow ``settings.section_order``.
 """
 
-from functools import lru_cache
+from dataclasses import dataclass
+from functools import cache, lru_cache
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -13,7 +19,29 @@ from app.resume.richtext import render_inline
 from app.schemas.resume import ResumeDocument, ResumeSettings
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates" / "resume_render"
-TEMPLATES = {"classic"}
+
+
+@dataclass(frozen=True)
+class TemplateInfo:
+    id: str
+    label: str
+    description: str
+
+
+TEMPLATES: dict[str, TemplateInfo] = {
+    t.id: t
+    for t in (
+        TemplateInfo("classic", "Classic", "Serif type, centred header, ruled headings."),
+        TemplateInfo("modern", "Modern", "Clean sans-serif, left-aligned, accent colour."),
+        TemplateInfo("compact", "Compact", "Denser layout to fit more on each page."),
+    )
+}
+DEFAULT_TEMPLATE = "classic"
+
+
+@cache
+def template_css(template_id: str) -> str:
+    return (TEMPLATE_DIR / f"{template_id}.css").read_text(encoding="utf-8")
 
 
 def _date_range(entry: object) -> str:
@@ -56,14 +84,16 @@ def visible_sections(doc: ResumeDocument, settings: ResumeSettings) -> list[obje
 
 def render_resume(doc: ResumeDocument, settings: ResumeSettings) -> Markup:
     """Resume body HTML (with its stylesheet), safe to embed in a page."""
-    template = settings.template if settings.template in TEMPLATES else "classic"
-    html = (
+    template = settings.template if settings.template in TEMPLATES else DEFAULT_TEMPLATE
+    body = (
         _env()
-        .get_template(f"{template}.html")
+        .get_template("_body.html")
         .render(
             doc=doc,
             sections=visible_sections(doc, settings),
             hidden=settings.hidden_ids,
+            template=template,
         )
     )
-    return Markup(html)  # noqa: S704 - autoescaped template output
+    # CSS is our own static file, never user input.
+    return Markup(f"<style>\n{template_css(template)}</style>\n{body}")  # noqa: S704

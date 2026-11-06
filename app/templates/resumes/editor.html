@@ -5,6 +5,8 @@
 <style>
   .editor-top { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
   .editor-top h1 { margin: 0; font-size: 1.4rem; }
+  .template-picker { display: inline-flex; gap: .4rem; align-items: center; max-width: none; }
+  .template-picker label { font-size: .85rem; color: #555; }
   #save-status { margin-left: auto; font-size: .9rem; color: #555; }
   #save-status.dirty { color: #8a5a00; }
   #save-status.error { color: #b00020; }
@@ -47,6 +49,15 @@
   <div class="editor-top">
     <a href="/">← My resumes</a>
     <h1>{{ resume.name }}</h1>
+    <form class="template-picker" hx-post="/resumes/{{ resume.id }}/template" hx-trigger="change"
+          hx-swap="none" aria-label="Template">
+      <label for="template-select">Template</label>
+      <select id="template-select" name="template">
+        {% for t in templates %}
+          <option value="{{ t.id }}" title="{{ t.description }}" {% if t.id == current_template %}selected{% endif %}>{{ t.label }}</option>
+        {% endfor %}
+      </select>
+    </form>
     <span id="save-status" class="saved" role="status" aria-live="polite">All changes saved</span>
   </div>
 
