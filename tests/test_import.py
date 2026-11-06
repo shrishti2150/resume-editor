@@ -333,6 +333,10 @@ async def test_parse_call_shape() -> None:
             lambda f: setattr(f, "error", _status_error(anthropic.InternalServerError, 500)),
             "returned an error",
         ),
+        (
+            lambda f: setattr(f, "error", _status_error(anthropic.APIStatusError, 402)),
+            "run out of credit",
+        ),
     ],
 )
 async def test_parse_failures_become_friendly_errors(setup: Any, message: str) -> None:

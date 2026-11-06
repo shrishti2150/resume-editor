@@ -90,6 +90,11 @@ async def parse_resume_text(client: anthropic.AsyncAnthropic, text: str) -> Pars
         logger.warning(
             "resume import AI error status=%s request_id=%s", exc.status_code, exc.request_id
         )
+        if exc.status_code == 402:  # gateways (e.g. OpenRouter): out of credit / key spend limit
+            raise AIError(
+                "The AI account has run out of credit or hit its spending limit, "
+                "so imports are paused. The site admin needs to top it up."
+            ) from exc
         raise AIError("The AI service returned an error. Please try again.") from exc
 
     logger.info(
