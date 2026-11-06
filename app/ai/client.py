@@ -7,6 +7,7 @@ import logging
 from functools import lru_cache
 
 import anthropic
+from pydantic import SecretStr
 
 from app.ai.prompts import load_prompt
 from app.config import get_settings
@@ -25,13 +26,22 @@ class AIError(RuntimeError):
     """An AI step failed; the message is safe to show the user."""
 
 
+def _secret(value: SecretStr | None) -> str | None:
+    """Unset and blank both mean "not configured"."""
+    return (value.get_secret_value() if value else "") or None
+
+
 @lru_cache
 def _client() -> anthropic.AsyncAnthropic:
-    key = get_settings().anthropic_api_key
-    # With no key configured (unset or blank) the SDK falls back to its own credential
-    # chain (ANTHROPIC_API_KEY env var, `ant auth login` profile, ...).
-    value = key.get_secret_value() if key else ""
-    return anthropic.AsyncAnthropic(api_key=value or None)
+    settings = get_settings()
+    # Anything not configured here falls back to the SDK's own credential chain
+    # (ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN env vars, `ant auth login` profile, ...).
+    # A gateway such as OpenRouter uses base_url + auth_token (Authorization: Bearer).
+    return anthropic.AsyncAnthropic(
+        api_key=_secret(settings.anthropic_api_key),
+        auth_token=_secret(settings.anthropic_auth_token),
+        base_url=settings.anthropic_base_url or None,
+    )
 
 
 def get_ai_client() -> anthropic.AsyncAnthropic:
@@ -60,8 +70,10 @@ async def parse_resume_text(client: anthropic.AsyncAnthropic, text: str) -> Pars
             ],
             output_format=ParsedResume,
             output_config={"effort": "medium"},
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
+            # Server-side refusal fallback is an Anthropic-API feature; gateways may
+            # reject it, so it can be switched off with AI_SERVER_FALLBACK=false.
+            betas=[FALLBACK_BETA] if settings.ai_server_fallback else anthropic.omit,
+            fallbacks="default" if settings.ai_server_fallback else anthropic.omit,
         )
     except anthropic.AuthenticationError as exc:
         raise AIError("AI isn't configured on this server (missing or invalid API key).") from exc

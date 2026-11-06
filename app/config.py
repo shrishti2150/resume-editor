@@ -13,8 +13,14 @@ class Settings(BaseSettings):
     debug: bool = False
     database_url: str = "sqlite:///./data/app.db"
     secret_key: SecretStr = SecretStr("change-me")
+    # AI. Direct Anthropic: set ANTHROPIC_API_KEY. Through a gateway such as OpenRouter:
+    # set ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN (sent as a Bearer token), use the
+    # gateway's model ID, and turn off AI_SERVER_FALLBACK (an Anthropic-API feature).
     anthropic_api_key: SecretStr | None = None
+    anthropic_auth_token: SecretStr | None = None
+    anthropic_base_url: str | None = None
     anthropic_model: str = "claude-sonnet-5-5"
+    ai_server_fallback: bool = True
 
     # Resume import (RE-18)
     import_max_bytes: int = 5 * 1024 * 1024

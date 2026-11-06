@@ -547,3 +547,62 @@ async def test_missing_credentials_become_friendly_error(monkeypatch: pytest.Mon
         pytest.skip("credentials resolved from a local profile")
     with pytest.raises(AIError, match="isn't configured"):
         await parse_resume_text(client, "Sam Doe")
+
+
+async def test_gateway_config_openrouter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """OpenRouter-style setup: base URL + bearer token, gateway model ID, no fallback beta."""
+    import json
+
+    from pydantic import SecretStr
+
+    from app.ai import client as ai_client
+    from app.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "anthropic_api_key", SecretStr(""))
+    monkeypatch.setattr(settings, "anthropic_auth_token", SecretStr("sk-or-test"))
+    monkeypatch.setattr(settings, "anthropic_base_url", "https://openrouter.ai/api")
+    monkeypatch.setattr(settings, "anthropic_model", "anthropic/claude-sonnet-5.5")
+    monkeypatch.setattr(settings, "ai_server_fallback", False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    ai_client._client.cache_clear()
+
+    real = ai_client._client()
+    assert real.auth_token == "sk-or-test" and not real.api_key
+    assert str(real.base_url).rstrip("/") == "https://openrouter.ai/api"
+    ai_client._client.cache_clear()
+
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        captured["url"] = str(request.url)
+        captured["headers"] = dict(request.headers)
+        captured["body"] = json.loads(request.content)
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_mock",
+                "type": "message",
+                "role": "assistant",
+                "model": "anthropic/claude-sonnet-5.5",
+                "content": [{"type": "text", "text": parsed_resume().model_dump_json()}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            },
+        )
+
+    gateway = anthropic.AsyncAnthropic(
+        auth_token="sk-or-test",
+        base_url="https://openrouter.ai/api",
+        http_client=anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(handler)),
+    )
+    await parse_resume_text(gateway, "Sam Doe")
+    assert captured["url"].startswith("https://openrouter.ai/api/v1/messages")
+    assert captured["headers"]["authorization"] == "Bearer sk-or-test"
+    assert "x-api-key" not in captured["headers"]
+    body = captured["body"]
+    assert body["model"] == "anthropic/claude-sonnet-5.5"
+    assert "fallbacks" not in body
+    assert "server-side-fallback" not in captured["headers"].get("anthropic-beta", "")
+    assert body["output_config"]["format"]["type"] == "json_schema"
