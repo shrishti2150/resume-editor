@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Compare versions · {{ resume.name }} · {{ app_name }}{% endblock %}
+{% block body_class %}wide{% endblock %}
+{% block head %}
+<style>
+  .diff-section { border: 1px solid #ddd; border-radius: .5rem; padding: .5rem .9rem; margin: .75rem 0; }
+  .diff-section h2 { font-size: 1rem; margin: .2rem 0 .4rem; display: flex; gap: .5rem; align-items: center; }
+  .tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; padding: .1rem .4rem; border-radius: .25rem; background: #eee; }
+  .tag.added { background: #d9f7d9; } .tag.removed { background: #fde0e0; } .tag.changed { background: #fff1c7; }
+  .diff-section.unchanged { opacity: .6; }
+  dl { margin: 0; } dt { font-size: .78rem; color: #666; margin-top: .35rem; } dd { margin: 0; white-space: pre-wrap; }
+  ins { background: #d9f7d9; text-decoration: none; } del { background: #fde0e0; color: #7a2020; }
+</style>
+{% endblock %}
+{% block content %}
+<main>
+  <p><a href="/resumes/{{ resume.id }}/versions">← All versions</a></p>
+  <h1>Compare</h1>
+  <form class="inline" method="get">
+    <select name="a" aria-label="From">
+      {% for v in versions %}<option value="{{ v.id }}" {% if v.id|string == a %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+    </select>
+    →
+    <select name="b" aria-label="To">
+      <option value="draft" {% if b == "draft" %}selected{% endif %}>Current draft</option>
+      {% for v in versions %}<option value="{{ v.id }}" {% if v.id|string == b %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+    </select>
+    <button type="submit">Compare</button>
+  </form>
+  <p class="muted">From <strong>{{ label_a }}</strong> to <strong>{{ label_b }}</strong>:
+    <del>removed</del> · <ins>added</ins>.</p>
+
+  {% if not changed %}<p><strong>No differences.</strong></p>{% endif %}
+  {% for d in diffs %}
+    <section class="diff-section {{ d.status }}">
+      <h2>{{ d.title }} <span class="tag {{ d.status }}">{{ d.status }}</span></h2>
+      {% if d.rows %}
+        <dl>{% for r in d.rows %}{% if r.label %}<dt>{{ r.label }}</dt>{% endif %}<dd>{{ r.html }}</dd>{% endfor %}</dl>
+      {% endif %}
+    </section>
+  {% endfor %}
+</main>
+{% endblock %}

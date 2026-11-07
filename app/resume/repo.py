@@ -215,3 +215,84 @@ async def list_versions(
         .order_by(Version.created_at.desc(), Version.id)
     )
     return list(result.scalars())
+
+
+async def get_version(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, version_id: uuid.UUID
+) -> Version | None:
+    result = await session.execute(
+        select(Version).where(
+            Version.id == version_id, Version.user_id == user_id, Version.resume_id == resume_id
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def rename_version(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    version_id: uuid.UUID,
+    name: str,
+    note: str,
+) -> Version | None:
+    """Only the label changes; the snapshot itself stays frozen."""
+    version = await get_version(session, user_id, resume_id, version_id)
+    if version is None:
+        return None
+    version.name, version.note = name[:VERSION_NAME_MAX], note[:VERSION_NOTE_MAX]
+    await session.commit()
+    return version
+
+
+async def delete_version(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, version_id: uuid.UUID
+) -> bool:
+    version = await get_version(session, user_id, resume_id, version_id)
+    if version is None:
+        return False
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is not None and resume.current_version_id == version_id:
+        resume.current_version_id = None
+        await session.flush()
+    await session.execute(
+        delete(Version).where(Version.id == version_id, Version.user_id == user_id)
+    )
+    await session.commit()
+    return True
+
+
+async def restore_version(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, version_id: uuid.UUID
+) -> tuple[Resume, Version] | None:
+    """Make an old version current again without losing anything.
+
+    If the draft has changes not captured in its current version, those are saved
+    first ("Draft before restoring ..."). Then the old version's content is copied
+    into the draft and recorded as a new current version ("Restored: ...").
+    """
+    resume = await get_resume(session, user_id, resume_id)
+    source = await get_version(session, user_id, resume_id, version_id)
+    if resume is None or source is None:
+        return None
+    current = (
+        await get_version(session, user_id, resume_id, resume.current_version_id)
+        if resume.current_version_id
+        else None
+    )
+    draft_saved = current is not None and (
+        current.content == resume.content and current.settings == resume.settings
+    )
+    if not draft_saved:
+        await _snapshot(
+            session,
+            resume,
+            f"Draft before restoring “{source.name}”"[:VERSION_NAME_MAX],
+            "Automatic snapshot",
+        )
+    resume.content = source.content.model_copy(deep=True)
+    resume.settings = source.settings.model_copy(deep=True)
+    await session.flush()
+    restored = await _snapshot(session, resume, f"Restored: {source.name}"[:VERSION_NAME_MAX])
+    await session.commit()
+    return resume, restored
