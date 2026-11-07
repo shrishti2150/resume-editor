@@ -6,6 +6,7 @@ from app.config import get_settings
 from app.routes import (
     chat,
     editor,
+    export,
     health,
     imports,
     jobs,
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
     app.include_router(build_auth_router())
     app.include_router(resumes.router)
     app.include_router(editor.router)
+    app.include_router(export.router)
     app.include_router(chat.router)
     app.include_router(versions.router)
     app.include_router(vault.router)

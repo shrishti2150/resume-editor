@@ -10,6 +10,9 @@
   .version-info { font-size: .85rem; color: #555; }
   .save-version { position: relative; font-size: .9rem; }
   .save-version summary { cursor: pointer; }
+  .export-menu .menu { position: absolute; z-index: 5; top: 1.6rem; left: 0; background: #fff; border: 1px solid #ccc;
+    border-radius: .4rem; padding: .6rem; width: 14rem; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: grid; gap: .3rem; }
+  .export-menu .menu p { margin: 0; font-size: .8rem; }
   .save-version form { position: absolute; z-index: 5; top: 1.6rem; left: 0; background: #fff; border: 1px solid #ccc;
     border-radius: .4rem; padding: .6rem; width: 18rem; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
   #save-status { margin-left: auto; font-size: .9rem; color: #555; }
@@ -133,6 +136,13 @@
         <p class="error" role="alert"></p>
       </form>
     </details>
+    <details class="save-version export-menu">
+      <summary>Download</summary>
+      <div class="menu">
+        <a class="export-link" href="/resumes/{{ resume.id }}/export.docx" download>Word (.docx)</a>
+        <p class="muted">Hidden sections and entries are left out.</p>
+      </div>
+    </details>
     <span id="save-status" class="saved" role="status" aria-live="polite">All changes saved</span>
   </div>
 
@@ -197,6 +207,19 @@
   // Structural responses replace the panel; drop references to removed forms.
   document.addEventListener("htmx:afterSwap", () => {
     for (const form of [...dirty]) if (!document.body.contains(form)) dirty.delete(form);
+  });
+
+  // Downloads wait for pending autosaves, so the file never misses the latest typing.
+  document.addEventListener("click", async (e) => {
+    const link = e.target.closest("a.export-link");
+    if (!link) return;
+    if (!dirty.size && !inFlight) return;
+    e.preventDefault();
+    for (const form of dirty) if (document.body.contains(form)) htmx.trigger(form, "save-now");
+    const until = Date.now() + 8000;
+    while ((dirty.size || inFlight) && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+    if (dirty.size || inFlight) { show("Not saved yet; try the download again.", "error"); return; }
+    window.location.href = link.href;
   });
 
   window.addEventListener("beforeunload", (e) => {

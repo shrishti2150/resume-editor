@@ -38,6 +38,7 @@
         <td class="muted">{% if v.job_description_id and v.job_description_id in jd_titles %}<a href="/jobs/{{ v.job_description_id }}">{{ jd_titles[v.job_description_id] }}</a>{% else %}—{% endif %}</td>
         <td>
           <a href="/resumes/{{ resume.id }}/versions/compare?a={{ v.id }}&amp;b=draft">Compare to draft</a>
+          · <a href="/resumes/{{ resume.id }}/versions/{{ v.id }}/export.docx" download>DOCX</a>
           <details>
             <summary>Rename</summary>
             <form method="post" action="/resumes/{{ resume.id }}/versions/{{ v.id }}/rename">
