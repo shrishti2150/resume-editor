@@ -95,11 +95,13 @@ async def structured_extract[T: BaseModel](
     max_tokens: int | None = None,
     refusal_message: str = "The AI couldn't process this. Please try something else.",
     too_long_message: str = "That's too long to process in one go. Try a shorter version.",
+    content: str | None = None,
 ) -> T:
     """Structure untrusted text with Claude (structured outputs). Raises AIError.
 
     ``text`` is wrapped in ``<tag>…</tag>`` and the versioned ``prompt`` tells the model
-    to treat it as data, never instructions.
+    to treat it as data, never instructions. ``content`` replaces that with a pre-built,
+    already-delimited message made of several blocks.
     """
     settings = get_settings()
     try:
@@ -107,7 +109,7 @@ async def structured_extract[T: BaseModel](
             model=settings.anthropic_model,
             max_tokens=max_tokens or settings.ai_import_max_tokens,
             system=load_prompt(prompt),
-            messages=[{"role": "user", "content": f"<{tag}>\n{text}\n</{tag}>"}],
+            messages=[{"role": "user", "content": content or f"<{tag}>\n{text}\n</{tag}>"}],
             output_format=schema,
             output_config={"effort": "medium"},
             **fallback_kwargs(),

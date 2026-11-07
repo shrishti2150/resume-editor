@@ -7,6 +7,7 @@ from app.models.linkedin import LinkedInProfile
 from app.models.ownership import UserOwned, install_user_scope_guard
 from app.models.resume import Resume, Version
 from app.models.resume_import import ResumeImport
+from app.models.tailoring import Tailoring
 from app.models.user import AccessToken, OAuthAccount, User
 from app.models.vault import VaultItem
 
@@ -22,6 +23,7 @@ __all__ = [
     "OAuthAccount",
     "Resume",
     "ResumeImport",
+    "Tailoring",
     "User",
     "UserOwned",
     "VaultItem",

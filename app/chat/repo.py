@@ -37,7 +37,8 @@ async def edits_by_message(
     )
     grouped: dict[uuid.UUID, list[ChatEdit]] = defaultdict(list)
     for item in result.scalars():
-        grouped[item.message_id].append(item)
+        if item.message_id is not None:  # tailoring edits aren't part of the chat
+            grouped[item.message_id].append(item)
     return grouped
 
 
@@ -54,9 +55,10 @@ async def add_edits(
     session: AsyncSession,
     user_id: uuid.UUID,
     resume: Resume,
-    message_id: uuid.UUID,
+    message_id: uuid.UUID | None,
     patches: list[EditPatch],
     vault_titles: dict[uuid.UUID, str] | None = None,
+    tailoring_id: uuid.UUID | None = None,
 ) -> list[ChatEdit]:
     """Store proposed patches, marking any that don't apply to the current resume.
 
@@ -77,6 +79,7 @@ async def add_edits(
                 user_id=user_id,
                 resume_id=resume.id,
                 message_id=message_id,
+                tailoring_id=tailoring_id,
                 patch=patch.model_dump(mode="json"),
                 status="invalid" if error else "proposed",
                 error=error,

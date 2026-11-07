@@ -83,6 +83,12 @@
       <div class="card-head">
         <span class="badge">{{ section_labels[s.type] }}</span>
         {% if s.id in hidden %}<span class="badge muted">hidden</span>{% endif %}
+        {% set is_locked = s.id in locked %}
+        <form class="lock" method="post" action="/resumes/{{ rid }}/sections/{{ s.id }}/lock">
+          <input type="hidden" name="back" value="/resumes/{{ rid }}">
+          <button type="submit" class="structural" aria-pressed="{{ 'true' if is_locked else 'false' }}"
+                  title="{{ 'Locked: the AI will not edit this section. Click to unlock.' if is_locked else 'Lock to stop the AI editing this section' }}">{{ "🔒 locked" if is_locked else "🔓" }}</button>
+        </form>
         {{ controls(s, "section", loop.first, loop.last) }}
       </div>
       {{ node_form(s) }}

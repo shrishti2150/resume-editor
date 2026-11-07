@@ -12,6 +12,7 @@ from app.routes import (
     linkedin,
     pages,
     resumes,
+    tailor,
     vault,
     versions,
 )
@@ -30,6 +31,7 @@ def create_app() -> FastAPI:
     app.include_router(vault.router)
     app.include_router(linkedin.router)
     app.include_router(jobs.router)
+    app.include_router(tailor.router)
     app.include_router(imports.router)
     app.include_router(pages.router)
     return app

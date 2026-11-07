@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Review tailoring · {{ resume.name }} · {{ app_name }}{% endblock %}
+{% block body_class %}wide{% endblock %}
+{% block head %}
+<style>
+  .review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
+  @media (max-width: 1000px) { .review { grid-template-columns: 1fr; } }
+  .card { border: 1px solid #ddd; border-radius: .5rem; padding: .7rem 1rem; margin: .8rem 0; }
+  .card.gaps { border-color: #d9a400; background: #fffbea; }
+  .group h3 { font-size: 1rem; margin: .2rem 0 .5rem; }
+  .edit-card { border: 1px solid #d0d7e2; border-radius: .4rem; padding: .45rem .6rem; background: #fbfcff; margin: .5rem 0; }
+  .edit-card.status-applied { border-color: #6aa86a; background: #f5fbf5; }
+  .edit-card.status-rejected, .edit-card.status-undone { opacity: .7; }
+  .edit-card.status-invalid { border-color: #d9a400; background: #fffbea; }
+  .edit-head { display: flex; justify-content: space-between; align-items: center; }
+  .edit-status { font-size: .8rem; color: #555; }
+  .edit-reason { margin: .25rem 0; font-size: .85rem; color: #444; }
+  .vault-source { margin: .25rem 0; font-size: .8rem; color: #5b3d00; background: #fff3d6; padding: .1rem .4rem; border-radius: .25rem; display: inline-block; }
+  .edit-diff dt { font-size: .75rem; color: #666; margin-top: .2rem; } .edit-diff dd { margin: 0; white-space: pre-wrap; }
+  ins { background: #d9f7d9; text-decoration: none; } del { background: #fde0e0; color: #7a2020; }
+  .edit-actions { display: flex; gap: .35rem; margin-top: .35rem; }
+  .badge { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; background: #eef; padding: .05rem .4rem; border-radius: .25rem; }
+  .locks { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .locks form { display: inline; max-width: none; }
+  .preview-pane { position: sticky; top: 1rem; align-self: start; background: #f3f3f3; padding: 1rem; border-radius: .5rem; max-height: calc(100vh - 2rem); overflow: auto; }
+  .page { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); padding: 2rem; }
+  .actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+  .actions form { display: inline-flex; gap: .4rem; max-width: none; }
+</style>
+{% endblock %}
+{% block content %}
+<main>
+  <p><a href="/resumes/{{ resume.id }}">← Back to editor</a>{% if tailoring.job_description_id %} · <a href="/jobs/{{ tailoring.job_description_id }}?resume={{ resume.id }}">Job description</a>{% endif %}</p>
+  <h1>Tailoring “{{ resume.name }}” to {{ tailoring.job_title }}</h1>
+  <p class="muted">Nothing has changed yet. Apply the edits you want, then save them as a new version.
+    Your resume as it was is kept as the version “Before tailoring to {{ tailoring.job_title }}”.</p>
+
+  {% if applied is not none %}<p class="notice" role="status">Applied {{ applied }} edit{{ "s" if applied != 1 }}{% if failed %}; {{ failed }} couldn't be applied (see below){% endif %}.</p>{% endif %}
+
+  <div class="review">
+    <div>
+      {% if tailoring.plan %}
+      <section class="card">
+        <h2>Plan</h2>
+        <ul>{% for p in tailoring.plan %}<li>{{ p.summary }}</li>{% endfor %}</ul>
+      </section>
+      {% endif %}
+
+      {% if tailoring.gaps %}
+      <section class="card gaps">
+        <h2>Gaps: what the job asks for that your resume doesn't show</h2>
+        <p class="muted">These were <strong>not</strong> written into your resume. If you do have this experience,
+          add it yourself (or to your vault) and tailor again.</p>
+        <ul>{% for g in tailoring.gaps %}<li>{{ g }}</li>{% endfor %}</ul>
+      </section>
+      {% endif %}
+
+      <section class="card">
+        <h2>Locked sections</h2>
+        <p class="muted">Locked sections are never edited by the AI. Lock any you want kept exactly as they are, then tailor again.</p>
+        <div class="locks">
+          {% for s in sections %}
+            <form method="post" action="/resumes/{{ resume.id }}/sections/{{ s.id }}/lock">
+              <input type="hidden" name="back" value="/resumes/{{ resume.id }}/tailor/{{ tailoring.id }}">
+              <button type="submit" aria-pressed="{{ 'true' if s.locked else 'false' }}">{{ "🔒" if s.locked else "🔓" }} {{ s.title }}</button>
+            </form>
+          {% endfor %}
+        </div>
+      </section>
+
+      <div class="actions">
+        {% if pending %}
+        <form method="post" action="/resumes/{{ resume.id }}/tailor/{{ tailoring.id }}/accept-all"
+              onsubmit="return confirm('Apply all {{ pending }} pending edits?')">
+          <button type="submit">Accept all ({{ pending }})</button>
+        </form>
+        {% endif %}
+        {% if tailoring.status == "saved" %}
+          <span class="notice">Saved as a version. <a href="/resumes/{{ resume.id }}/versions">See versions</a></span>
+        {% else %}
+        <form method="post" action="/resumes/{{ resume.id }}/tailor/{{ tailoring.id }}/save">
+          <input name="name" value="{{ default_name }}" maxlength="100" aria-label="Version name" required>
+          <button type="submit">Save as new version</button>
+        </form>
+        {% endif %}
+      </div>
+
+      {% for g in groups %}
+        <section class="card group">
+          <h3>{{ g.heading }}</h3>
+          {% for e in g.edits %}{% include "chat/_edit_card.html" %}{% endfor %}
+        </section>
+      {% else %}
+        <p>The AI didn't propose any changes: your resume already fits this job well, or everything relevant is locked.</p>
+      {% endfor %}
+    </div>
+    <aside class="preview-pane" aria-label="Preview">
+      <div class="page"><div id="preview">{{ preview }}</div></div>
+    </aside>
+  </div>
+  {# Edit cards sync with / refresh the editor; the review page has none, so give them a target. #}
+  <div id="editor" hidden></div>
+</main>
+{% endblock %}

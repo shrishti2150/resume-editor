@@ -449,3 +449,16 @@ def test_terms_with_punctuation(term: str, text: str) -> None:
 
     norm = _norm(text)
     assert term_in(term, norm, set(norm.split()))
+
+
+async def test_blank_or_bad_resume_param_falls_back(
+    client: httpx.AsyncClient, claude: FakeClaude
+) -> None:
+    await signed_in(client)
+    await create(client, "Mine")
+    await client.post("/jobs", data={"text": JD})
+    [job] = jobs_in_db()
+    for query in ("?resume=", "?resume=not-a-uuid"):
+        resp = await client.get(f"/jobs/{job.id}{query}")
+        assert resp.status_code == 200 and 'id="match"' in resp.text
+    assert (await client.get("/linkedin?resume=")).status_code == 200

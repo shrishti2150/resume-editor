@@ -24,7 +24,7 @@ from app.linkedin import repo as linkedin
 from app.linkedin.compare import missing_from_resume, norm
 from app.resume import edit
 from app.resume import repo as resumes
-from app.routes.pages import render
+from app.routes.pages import optional_uuid, render
 from app.schemas.linkedin import LINKEDIN_URL, LinkedInProfileData
 from app.vault import repo as vault_repo
 
@@ -93,12 +93,14 @@ async def page(
     request: Request,
     user: CurrentUser,
     session: AsyncSessionDep,
-    resume: uuid.UUID | None = None,
+    resume: str = "",
     added: str = "",
     error: str = "",
 ) -> HTMLResponse:
     flash = {"resume": "Added to the resume.", "vault": "Added to your vault."}.get(added, "")
-    return await _page(request, user, session, error=error[:300], resume_id=resume, flash=flash)
+    return await _page(
+        request, user, session, error=error[:300], resume_id=optional_uuid(resume), flash=flash
+    )
 
 
 @router.post("/parse", response_model=None)
