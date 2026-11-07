@@ -91,7 +91,15 @@
   .preview-pane { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow: auto;
     background: #f3f3f3; padding: 1rem; border-radius: .5rem; }
   .page { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); padding: 2.2rem 2.4rem; min-height: 40rem; }
+  .drag-handle { cursor: grab; color: #888; font-size: 1.1rem; line-height: 1; user-select: none; padding: 0 .15rem; }
+  .sortable-ghost { opacity: .4; }
+  .sortable-chosen { box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .is-hidden > :not(.card-head) { opacity: .55; }
+  .card.is-hidden { background: #fafafa; border-style: dashed; }
+  .entry-card.is-hidden { border-left-style: dashed; }
+  button.visibility { padding: .1rem .4rem; font-size: .8rem; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" crossorigin="anonymous"></script>
 {% endblock %}
 {% block content %}
 <main>
@@ -347,6 +355,30 @@
     status.className = "error";
     status.textContent = msg;
   });
+})();
+
+// RE-28: drag sections by their handle to reorder. The new order is posted through a
+// hidden form so pending autosaves are flushed first (see htmx:confirm above).
+(() => {
+  function initSort() {
+    const list = document.getElementById("section-list");
+    if (!list || list.dataset.sortable || typeof Sortable === "undefined") return;
+    list.dataset.sortable = "1";
+    Sortable.create(list, {
+      handle: ".drag-handle",
+      draggable: "[data-section]",
+      animation: 150,
+      onEnd(evt) {
+        if (evt.oldIndex === evt.newIndex) return;
+        const form = document.getElementById("section-order-form");
+        const ids = [...list.querySelectorAll(":scope > [data-section]")].map((el) => el.dataset.section);
+        form.querySelector("input[name=order]").value = ids.join(",");
+        htmx.trigger(form, "submit");
+      },
+    });
+  }
+  initSort();
+  document.addEventListener("htmx:afterSwap", initSort);
 })();
 </script>
 {% endblock %}

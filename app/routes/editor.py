@@ -56,6 +56,7 @@ def _editor_context(resume: Resume) -> dict[str, Any]:
         "resume": resume,
         "doc": resume.content,
         "hidden": resume.settings.hidden_ids,
+        "sections": resume.settings.ordered_sections(resume.content),
         "locked": resume.settings.locked_section_ids,
         "specs_for": specs_for,
         "display_value": display_value,
@@ -210,8 +211,67 @@ async def move_node(
     session: AsyncSessionDep,
     delta: Annotated[int, Form()],
 ) -> HTMLResponse | JSONResponse:
+    resume = await repo.get_resume(session, user.id, resume_id)
+    if resume is not None and node_id in set(resume.content.section_ids()) and delta in (-1, 1):
+        # Sections move in *display* order, the same order drag-and-drop uses.
+        order = [s.id for s in resume.settings.ordered_sections(resume.content)]
+        i = order.index(node_id)
+        j = i + delta
+        if 0 <= j < len(order):
+            order[i], order[j] = order[j], order[i]
+        return await _reorder(request, session, user, resume_id, order)
     result = await _apply(session, user, resume_id, lambda doc: edit.move(doc, node_id, delta))
     return result if isinstance(result, JSONResponse) else _panel(request, result)
+
+
+# --- RE-28: visibility and section order ---------------------------------------------------
+
+
+async def _reorder(
+    request: Request,
+    session: AsyncSessionDep,
+    user: CurrentUser,
+    resume_id: uuid.UUID,
+    order: list[uuid.UUID],
+) -> HTMLResponse | JSONResponse:
+    try:
+        resume = await repo.reorder_sections(session, user.id, resume_id, order)
+    except edit.EditError as exc:
+        return _error(status.HTTP_409_CONFLICT, str(exc))
+    if resume is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
+    return _panel(request, resume)
+
+
+@router.post("/{resume_id}/section-order", response_model=None)
+async def set_section_order(
+    request: Request,
+    resume_id: uuid.UUID,
+    user: CurrentUser,
+    session: AsyncSessionDep,
+    order: Annotated[str, Form(max_length=4000)],
+) -> HTMLResponse | JSONResponse:
+    """Drag-and-drop: ``order`` is every section ID, comma-separated, in the new order."""
+    try:
+        ids = [uuid.UUID(part) for part in order.split(",") if part.strip()]
+    except ValueError:
+        return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid section order.")
+    return await _reorder(request, session, user, resume_id, ids)
+
+
+@router.post("/{resume_id}/nodes/{node_id}/visibility", response_model=None)
+async def toggle_visibility(
+    request: Request,
+    resume_id: uuid.UUID,
+    node_id: uuid.UUID,
+    user: CurrentUser,
+    session: AsyncSessionDep,
+) -> HTMLResponse:
+    """Show/hide a section or entry. Hidden content is kept, just not shown or exported."""
+    resume = await repo.toggle_hidden(session, user.id, resume_id, node_id)
+    if resume is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Section or entry not found")
+    return _panel(request, resume)
 
 
 @router.post("/{resume_id}/nodes/{node_id}/delete", response_model=None)
