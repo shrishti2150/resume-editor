@@ -47,6 +47,7 @@ CROSS_USER_COVERAGE = {
     "chat_message": "test_repo_blocks_cross_user_chat_access",
     "chat_edit": "test_repo_blocks_cross_user_chat_access",
     "vault_item": "test_repo_blocks_cross_user_vault_access",
+    "linkedin_profile": "test_repo_blocks_cross_user_linkedin_access",
 }
 
 
@@ -328,3 +329,18 @@ async def test_repo_blocks_cross_user_vault_access() -> None:
         assert await vault.delete_item(session, bob, item.id) is False
         [mine] = await vault.all_items(session, alice)
         assert mine.title == "Secret win"
+
+
+async def test_repo_blocks_cross_user_linkedin_access() -> None:
+    from app.linkedin import repo as linkedin
+    from tests.test_linkedin import profile_data
+
+    async with AsyncSessionLocal() as session:
+        alice, bob = await _two_users(session)
+        await linkedin.save_pending(session, alice, profile_data(), "text", "")
+        await linkedin.confirm_pending(session, alice)
+        assert await linkedin.get_profile(session, bob) is None
+        assert await linkedin.confirm_pending(session, bob) is None
+        assert await linkedin.discard_pending(session, bob) is False
+        assert await linkedin.delete_profile(session, bob) is False
+        assert linkedin.confirmed(await linkedin.get_profile(session, alice)) is not None

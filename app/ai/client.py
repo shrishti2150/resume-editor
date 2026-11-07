@@ -8,7 +8,7 @@ from functools import lru_cache
 from typing import Any
 
 import anthropic
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 from app.ai.prompts import load_prompt
 from app.config import get_settings
@@ -84,6 +84,54 @@ def fallback_kwargs() -> dict[str, Any]:
     return {"betas": [FALLBACK_BETA], "fallbacks": "default"}
 
 
+async def structured_extract[T: BaseModel](
+    client: anthropic.AsyncAnthropic,
+    *,
+    prompt: str,
+    tag: str,
+    text: str,
+    schema: type[T],
+    what: str,
+    max_tokens: int | None = None,
+    refusal_message: str = "The AI couldn't process this. Please try something else.",
+    too_long_message: str = "That's too long to process in one go. Try a shorter version.",
+) -> T:
+    """Structure untrusted text with Claude (structured outputs). Raises AIError.
+
+    ``text`` is wrapped in ``<tag>…</tag>`` and the versioned ``prompt`` tells the model
+    to treat it as data, never instructions.
+    """
+    settings = get_settings()
+    try:
+        response = await client.beta.messages.parse(
+            model=settings.anthropic_model,
+            max_tokens=max_tokens or settings.ai_import_max_tokens,
+            system=load_prompt(prompt),
+            messages=[{"role": "user", "content": f"<{tag}>\n{text}\n</{tag}>"}],
+            output_format=schema,
+            output_config={"effort": "medium"},
+            **fallback_kwargs(),
+        )
+    except (anthropic.APIError, TypeError) as exc:
+        raise to_ai_error(exc, what) from exc
+
+    logger.info(
+        "%s parsed request_id=%s stop_reason=%s model=%s",
+        what,
+        getattr(response, "_request_id", None),
+        response.stop_reason,
+        response.model,
+    )
+    if response.stop_reason == "refusal":
+        raise AIError(refusal_message)
+    if response.stop_reason == "max_tokens":
+        raise AIError(too_long_message)
+    parsed = response.parsed_output
+    if parsed is None:
+        raise AIError("The AI response couldn't be understood. Please try again.")
+    return parsed
+
+
 async def parse_resume_text(client: anthropic.AsyncAnthropic, text: str) -> ParsedResume:
     """Ask Claude to structure extracted resume text. Raises AIError on any failure."""
     if len(text) > MAX_RESUME_CHARS:
@@ -91,38 +139,15 @@ async def parse_resume_text(client: anthropic.AsyncAnthropic, text: str) -> Pars
             "That file has more text than a resume usually does. "
             "Try a shorter version, or build the resume from scratch."
         )
-    settings = get_settings()
-    try:
-        response = await client.beta.messages.parse(
-            model=settings.anthropic_model,
-            max_tokens=settings.ai_import_max_tokens,
-            system=load_prompt(IMPORT_PROMPT),
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"<resume_text>\n{text}\n</resume_text>",
-                }
-            ],
-            output_format=ParsedResume,
-            output_config={"effort": "medium"},
-            **fallback_kwargs(),
-        )
-    except (anthropic.APIError, TypeError) as exc:
-        raise to_ai_error(exc, "resume import") from exc
-
-    logger.info(
-        "resume import parsed request_id=%s stop_reason=%s model=%s",
-        response._request_id,
-        response.stop_reason,
-        response.model,
-    )
-    if response.stop_reason == "refusal":
-        raise AIError(
+    return await structured_extract(
+        client,
+        prompt=IMPORT_PROMPT,
+        tag="resume_text",
+        text=text,
+        schema=ParsedResume,
+        what="resume import",
+        refusal_message=(
             "The AI couldn't process this file. You can build the resume from scratch instead."
-        )
-    if response.stop_reason == "max_tokens":
-        raise AIError("This resume is too long to import in one go. Try a shorter version.")
-    parsed = response.parsed_output
-    if parsed is None:
-        raise AIError("The AI response couldn't be understood. Please try again.")
-    return parsed
+        ),
+        too_long_message="This resume is too long to import in one go. Try a shorter version.",
+    )

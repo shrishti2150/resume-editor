@@ -1,0 +1,23 @@
+{#- Renders a LinkedInProfileData as `d`. -#}
+<div class="li-profile">
+  <p><strong>{{ d.name or "No name found" }}</strong>{% if d.headline %} · {{ d.headline }}{% endif %}{% if d.location %} · <span class="muted">{{ d.location }}</span>{% endif %}</p>
+  {% if d.about %}<h3>About</h3><p class="pre">{{ d.about }}</p>{% endif %}
+  {% if d.positions %}
+    <h3>Experience ({{ d.positions | length }})</h3>
+    <ul>{% for p in d.positions %}
+      <li><strong>{{ p.title }}</strong>{% if p.company %}, {{ p.company }}{% endif %}
+        <span class="muted">{{ p.start_date or "?" }} – {{ "Present" if p.current else (p.end_date or "?") }}{% if p.location %} · {{ p.location }}{% endif %}</span>
+        {% if p.description %}<div class="pre muted">{{ p.description }}</div>{% endif %}</li>
+    {% endfor %}</ul>
+  {% endif %}
+  {% if d.education %}
+    <h3>Education</h3>
+    <ul>{% for e in d.education %}<li>{{ [e.degree, e.field_of_study] | select | join(", ") }}{% if e.school %}, {{ e.school }}{% endif %}
+      {% if e.start_date or e.end_date %}<span class="muted">{{ e.start_date }}–{{ e.end_date }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if d.skills %}<h3>Skills</h3><p>{{ d.skills | join(", ") }}</p>{% endif %}
+  {% if d.certifications %}<h3>Certifications</h3>
+    <ul>{% for c in d.certifications %}<li>{{ c.name }}{% if c.issuer %}, {{ c.issuer }}{% endif %} {% if c.date %}<span class="muted">{{ c.date }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if d.languages %}<h3>Languages</h3><p>{{ d.languages | join(", ") }}</p>{% endif %}
+  {% if d.other %}<h3>Other</h3><ul>{% for o in d.other %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}
+</div>
