@@ -4,16 +4,62 @@
 <main>
   <p><a href="/resumes/{{ resume.id }}">← Back to editor</a></p>
   <h1>Versions of “{{ resume.name }}”</h1>
-  <p class="muted">Saved versions are frozen snapshots. Editing the resume never changes them.</p>
+  <p class="muted">Saved versions are frozen snapshots: editing the resume never changes them.
+     Restoring copies a version back into the editor as a new current version, and any unsaved
+     edits are kept as a version first, so nothing is lost.</p>
+
+  {% if versions %}
+  <form class="inline" method="get" action="/resumes/{{ resume.id }}/versions/compare">
+    <label>Compare
+      <select name="a">
+        {% for v in versions %}<option value="{{ v.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>with
+      <select name="b">
+        <option value="draft">Current draft</option>
+        {% for v in versions %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">Compare</button>
+  </form>
+  {% endif %}
+
   <table>
-    <thead><tr><th>Name</th><th>Saved</th><th>Note</th></tr></thead>
+    <thead><tr><th>Name</th><th>Saved</th><th>Job description</th><th></th></tr></thead>
     <tbody>
     {% for v in versions %}
       <tr>
-        <td>{{ v.name }}{% if v.id == resume.current_version_id %} <span class="muted">(current)</span>{% endif %}</td>
+        <td>
+          <strong>{{ v.name }}</strong>{% if v.id == resume.current_version_id %} <span class="muted">(current)</span>{% endif %}
+          {% if v.note %}<br><span class="muted">{{ v.note }}</span>{% endif %}
+        </td>
         <td class="muted" title="{{ v.created_at.isoformat() }}">{{ v.created_at.strftime("%b %d, %Y %H:%M") }}</td>
-        <td>{{ v.note }}</td>
+        <td class="muted">{{ v.job_description.title if v.job_description is defined and v.job_description else "—" }}</td>
+        <td>
+          <a href="/resumes/{{ resume.id }}/versions/compare?a={{ v.id }}&amp;b=draft">Compare to draft</a>
+          <details>
+            <summary>Rename</summary>
+            <form method="post" action="/resumes/{{ resume.id }}/versions/{{ v.id }}/rename">
+              <input name="name" value="{{ v.name }}" maxlength="100" required aria-label="Version name">
+              <input name="note" value="{{ v.note }}" maxlength="1000" placeholder="Note" aria-label="Version note">
+              <button type="submit">Save</button>
+            </form>
+          </details>
+          <form class="inline" method="post" action="/resumes/{{ resume.id }}/versions/{{ v.id }}/restore"
+                data-confirm="Restore “{{ v.name }}”? It becomes the current version; your current work is kept as a version."
+                onsubmit="return confirm(this.dataset.confirm)">
+            <button type="submit">Restore</button>
+          </form>
+          <form class="inline" method="post" action="/resumes/{{ resume.id }}/versions/{{ v.id }}/delete"
+                data-confirm="Delete version “{{ v.name }}”? This can't be undone."
+                onsubmit="return confirm(this.dataset.confirm)">
+            <button type="submit">Delete</button>
+          </form>
+        </td>
       </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">No saved versions yet. Use “Save version” in the editor.</td></tr>
     {% endfor %}
     </tbody>
   </table>

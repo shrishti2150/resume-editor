@@ -8,6 +8,7 @@ from sqlalchemy import func, select, update
 
 from app.models.resume import ImmutableVersionError, Resume, Version
 from app.resume.samples import sample_resume
+from app.schemas.resume import ResumeDocument
 from tests.conftest import admin_session
 from tests.test_auth import login, register
 
@@ -181,6 +182,6 @@ async def test_versions_are_immutable(client: httpx.AsyncClient) -> None:
     await create(client, "Mine")
     with admin_session() as s:
         version = s.scalars(select(Version)).one()
-        version.name = "tampered"
+        version.content = ResumeDocument()  # content is frozen (name/note are editable)
         with pytest.raises(ImmutableVersionError):
             s.flush()

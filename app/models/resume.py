@@ -12,7 +12,15 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi_users_db_sqlalchemy.generics import GUID, TIMESTAMPAware
-from sqlalchemy import ForeignKey, ForeignKeyConstraint, String, Text, UniqueConstraint, event
+from sqlalchemy import (
+    ForeignKey,
+    ForeignKeyConstraint,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+    inspect,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -90,7 +98,18 @@ class ImmutableVersionError(Exception):
     pass
 
 
+# A version's snapshot is frozen; only its label (name, note) may be edited.
+VERSION_MUTABLE_FIELDS = frozenset({"name", "note"})
+
+
 @event.listens_for(Version, "before_update")
 def _versions_are_immutable(_mapper: Any, _conn: Any, target: Version) -> None:
     # Any: SQLAlchemy event hook arguments are untyped.
-    raise ImmutableVersionError(f"version {target.id} is immutable")
+    state = inspect(target)
+    changed = {
+        attr.key for attr in state.attrs if attr.history.has_changes()
+    } - VERSION_MUTABLE_FIELDS
+    if changed:
+        raise ImmutableVersionError(
+            f"version {target.id} is immutable (tried to change {sorted(changed)})"
+        )
