@@ -5,6 +5,11 @@
   .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0 .8rem; }
   .chip { background: #eef; border-radius: 1rem; padding: .1rem .55rem; font-size: .88rem; }
   .chip.kw { background: #f3eefc; }
+  .score { font-size: 2.2rem; font-weight: 700; }
+  .score.low { color: #b00020; } .score.mid { color: #8a5a00; } .score.high { color: #1b5e20; }
+  .chip.ok { background: #d9f7d9; } .chip.miss { background: #fde0e0; }
+  .match { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin: 1rem 0; }
+  .hints li { margin: .25rem 0; }
   details.source pre { white-space: pre-wrap; font: inherit; background: #fafafa; padding: .6rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }
 </style>
 {% endblock %}
@@ -14,6 +19,47 @@
   <h1>{{ job.title }}</h1>
   <p class="muted">{{ job.company }}{% if a and a.seniority %} · {{ a.seniority }}{% endif %}
     {% if job.source_url %} · <a href="{{ job.source_url }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</p>
+
+  {% if report is not none %}
+    <section class="match" id="match">
+      <form class="inline" method="get" action="/jobs/{{ job.id }}#match">
+        <label>Match against
+          <select name="resume" onchange="this.form.submit()">
+            {% for r in resumes %}<option value="{{ r.id }}" {% if r.id == chosen.id %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <noscript><button type="submit">Match</button></noscript>
+      </form>
+      {% set band = "high" if report.score >= 70 else ("mid" if report.score >= 40 else "low") %}
+      <p><span class="score {{ band }}">{{ report.score }}%</span> match
+        · <a href="/resumes/{{ chosen.id }}">Open “{{ chosen.name }}”</a></p>
+      <ul>{% for line in report.explanation %}<li>{{ line }}</li>{% endfor %}</ul>
+      <h3>Skills</h3>
+      <div class="chips">
+        {% for s in report.matched_skills %}<span class="chip ok" title="In your resume">✓ {{ s }}</span>{% endfor %}
+        {% for s in report.missing_skills %}<span class="chip miss" title="Not in your resume">✗ {{ s }}</span>{% endfor %}
+        {% if not report.matched_skills and not report.missing_skills %}<span class="muted">None listed.</span>{% endif %}
+      </div>
+      <h3>Keywords</h3>
+      <div class="chips">
+        {% for k in report.matched_keywords %}<span class="chip ok">✓ {{ k }}</span>{% endfor %}
+        {% for k in report.missing_keywords %}<span class="chip miss">✗ {{ k }}</span>{% endfor %}
+        {% if not report.matched_keywords and not report.missing_keywords %}<span class="muted">None listed.</span>{% endif %}
+      </div>
+      {% if report.vault_hints %}
+        <h3>Your vault could fill these gaps</h3>
+        <ul class="hints">
+          {% for h in report.vault_hints %}
+            <li><strong>{{ h.term }}</strong>:
+              {% for item in h.items %}<a href="/vault?q={{ item.title | urlencode }}">{{ item.title }}</a>{% if not loop.last %}; {% endif %}{% endfor %}</li>
+          {% endfor %}
+        </ul>
+        <p class="muted">Add them from the editor with “+ From vault”, or let tailoring suggest them.</p>
+      {% endif %}
+    </section>
+  {% elif a and not resumes %}
+    <p class="muted"><a href="/">Create a resume</a> to see how well it matches.</p>
+  {% endif %}
 
   {% if a %}
     {% if a.skills %}<h2>Skills</h2><div class="chips">{% for s in a.skills %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}

@@ -298,3 +298,154 @@ async def test_jobs_are_user_scoped(app: FastAPI, claude: FakeClaude) -> None:
             f"/resumes/{bobs}/versions", data={"name": "x", "job_description_id": str(job.id)}
         )
         assert resp.status_code == 422
+
+
+# --- RE-24: JD match analysis ------------------------------------------------------------
+
+from app.jobs.match import analyse_match, term_in, visible_text  # noqa: E402
+from app.models.resume import Resume  # noqa: E402
+from app.models.vault import VaultItem  # noqa: E402
+from app.resume.samples import sample_resume  # noqa: E402
+from app.schemas.resume import ResumeSettings  # noqa: E402
+
+
+def _vault_item(title: str, notes: str = "", tags: list[str] | None = None) -> VaultItem:
+    return VaultItem(
+        id=uuid.uuid4(),
+        kind="achievement",
+        title=title,
+        notes=notes,
+        tags=tags or [],
+        start_date=None,
+        end_date=None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("term", "found"),
+    [
+        ("SQL", True),  # skill group
+        ("sql", True),  # case
+        ("dashboard", True),  # singular of "dashboards"
+        ("user research", True),  # phrase
+        ("research user", True),  # every word present
+        ("Kubernetes", False),
+        ("B2B", True),  # inside "B2B analytics tools"
+    ],
+)
+def test_term_matching(term: str, found: bool) -> None:
+    text = visible_text(sample_resume(), ResumeSettings())
+    assert term_in(term, text, set(text.split())) is found
+
+
+def test_match_score_and_explanation() -> None:
+    jd = analysis(skills=["SQL", "Python", "Kubernetes", "Terraform"], keywords=["B2B", "fintech"])
+    report = analyse_match(sample_resume(), ResumeSettings(), jd, [])
+    assert report.matched_skills == ["SQL", "Python"]
+    assert report.missing_skills == ["Kubernetes", "Terraform"]
+    assert report.matched_keywords == ["B2B"] and report.missing_keywords == ["fintech"]
+    # skills x2: (2*2 + 1) / (2*4 + 2) = 5/10
+    assert report.score == 50
+    assert "5 of 10 points = 50%" in report.explanation[0]
+    assert "Kubernetes" in report.explanation[1]
+    assert any("not ability" in line for line in report.explanation)
+
+
+def test_hidden_content_does_not_count() -> None:
+    doc = sample_resume()
+    skills_section = doc.sections[3]
+    jd = analysis(skills=["Python"], keywords=[])
+    assert analyse_match(doc, ResumeSettings(), jd, []).score == 100
+    hidden = ResumeSettings(hidden_ids={skills_section.id})
+    report = analyse_match(doc, hidden, jd, [])
+    assert report.score == 0 and report.missing_skills == ["Python"]
+    assert any("Hidden sections" in line for line in report.explanation)
+
+
+def test_vault_hints_for_missing_terms() -> None:
+    jd = analysis(skills=["Kubernetes", "SQL"], keywords=["fintech"])
+    vault = [
+        _vault_item("Migrated 40 services to Kubernetes"),
+        _vault_item("Payments side project", notes="A fintech app for students"),
+        _vault_item("Unrelated", tags=["cooking"]),
+    ]
+    report = analyse_match(sample_resume(), ResumeSettings(), jd, vault)
+    hints = {h.term: [i.title for i in h.items] for h in report.vault_hints}
+    assert hints == {
+        "Kubernetes": ["Migrated 40 services to Kubernetes"],
+        "fintech": ["Payments side project"],
+    }
+
+
+def test_keywords_duplicating_skills_are_ignored_and_empty_jd() -> None:
+    report = analyse_match(
+        sample_resume(),
+        ResumeSettings(),
+        analysis(skills=["SQL", "sql"], keywords=["SQL", "B2B"]),
+        [],
+    )
+    assert report.matched_skills == ["SQL"] and report.matched_keywords == ["B2B"]
+    empty = analyse_match(sample_resume(), ResumeSettings(), analysis(skills=[], keywords=[]), [])
+    assert empty.score == 0 and "no skills or keywords" in empty.explanation[0]
+
+
+async def test_match_on_job_page(client: httpx.AsyncClient, claude: FakeClaude) -> None:
+    claude.response = FakeClaude.reply(analysis(skills=["SQL", "Kubernetes"], keywords=["B2B"]))  # type: ignore[arg-type]
+    await signed_in(client)
+    rid = await create(client, "Mine")
+    other = await create(client, "Empty one")
+    with admin_session() as s:
+        s.get_one(Resume, rid).content = sample_resume()
+        s.commit()
+    await client.post(
+        "/vault",
+        data={
+            "kind": "achievement",
+            "title": "Ran Kubernetes clusters",
+            "notes": "",
+            "tags": "",
+            "start_date": "",
+            "end_date": "",
+        },
+    )
+    await client.post("/jobs", data={"text": JD})
+    [job] = jobs_in_db()
+
+    page = (await client.get(f"/jobs/{job.id}?resume={rid}")).text
+    # SQL matched (2 of 4 skill points) + B2B matched (1 of 1 keyword point) = 3/5
+    assert "60%" in page
+    assert "Ran Kubernetes clusters" in page and "Your vault could fill these gaps" in page
+    page_other = (await client.get(f"/jobs/{job.id}?resume={other}")).text
+    assert "0%" in page_other
+
+
+async def test_match_cannot_use_another_users_resume(app: FastAPI, claude: FakeClaude) -> None:
+    transport = httpx.ASGITransport(app=app)
+    async with (
+        httpx.AsyncClient(transport=transport, base_url="http://test") as alice,
+        httpx.AsyncClient(transport=transport, base_url="http://test") as bob,
+    ):
+        await signed_in(alice, "alice@example.com")
+        await signed_in(bob, "bob@example.com")
+        alices = await create(alice, "ALICE RESUME")
+        await bob.post("/jobs", data={"text": JD})
+        [job] = jobs_in_db()
+        page = (await bob.get(f"/jobs/{job.id}?resume={alices}")).text
+        assert "ALICE RESUME" not in page and 'id="match"' not in page
+
+
+@pytest.mark.parametrize(
+    ("term", "text"),
+    [
+        ("Node.js", "Built APIs in Node.js."),
+        ("C++", "Wrote C++ code"),
+        ("C#", "Used C# daily."),
+        ("CI/CD", "Set up CI/CD pipelines."),
+        ("dashboards", "Shipped two dashboards."),
+    ],
+)
+def test_terms_with_punctuation(term: str, text: str) -> None:
+    from app.jobs.match import _norm
+
+    norm = _norm(text)
+    assert term_in(term, norm, set(norm.split()))

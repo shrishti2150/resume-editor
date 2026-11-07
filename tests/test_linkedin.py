@@ -404,3 +404,16 @@ async def test_missing_is_user_scoped(app: FastAPI) -> None:
         resp = await bob.post("/linkedin/missing/add", data=data)
         assert resp.status_code == 404
         assert "Fabrikam" not in (await bob.get(f"/linkedin?resume={rid}")).text
+
+
+def test_skill_mentioned_at_end_of_sentence_counts_as_present() -> None:
+    from app.resume import edit as resume_edit
+
+    doc = sample_resume()
+    exp = doc.sections[1]
+    assert isinstance(exp, ExperienceSection)
+    doc = resume_edit.update_fields(
+        doc, exp.entries[0].bullets[0].id, {"text": "Built pipelines in Figma."}
+    )
+    report = missing_from_resume(doc, li_for_sample())
+    assert "Figma" not in report.skills

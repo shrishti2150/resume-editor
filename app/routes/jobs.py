@@ -15,7 +15,10 @@ from app.config import get_settings
 from app.db import AsyncSessionDep
 from app.jobs import repo as jobs
 from app.jobs.fetch import FetchError, fetch_text
+from app.jobs.match import analyse_match
+from app.resume import repo as resumes
 from app.routes.pages import render
+from app.vault import repo as vault_repo
 
 router = APIRouter(prefix="/jobs")
 jd_limiter = RateLimiter(limit=get_settings().ai_imports_per_hour * 3, window_seconds=3600)
@@ -98,12 +101,34 @@ async def create(
 
 @router.get("/{job_id}", response_class=HTMLResponse)
 async def detail(
-    request: Request, job_id: uuid.UUID, user: CurrentUser, session: AsyncSessionDep
+    request: Request,
+    job_id: uuid.UUID,
+    user: CurrentUser,
+    session: AsyncSessionDep,
+    resume: uuid.UUID | None = None,
 ) -> HTMLResponse:
     job = await jobs.get_job(session, user.id, job_id)
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Job description not found")
-    return render(request, "jobs/detail.html", user=user, job=job, a=jobs.analysis_of(job))
+    analysis = jobs.analysis_of(job)
+    user_resumes = await resumes.list_resumes(session, user.id)
+    chosen = None
+    report = None
+    if analysis is not None and user_resumes:
+        chosen = await resumes.get_resume(session, user.id, resume or user_resumes[0].id)
+        if chosen is not None:
+            vault = await vault_repo.all_items(session, user.id)
+            report = analyse_match(chosen.content, chosen.settings, analysis, vault)
+    return render(
+        request,
+        "jobs/detail.html",
+        user=user,
+        job=job,
+        a=analysis,
+        resumes=user_resumes,
+        chosen=chosen,
+        report=report,
+    )
 
 
 @router.post("/{job_id}/delete")
