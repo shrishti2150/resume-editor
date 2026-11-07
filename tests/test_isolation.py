@@ -46,6 +46,7 @@ CROSS_USER_COVERAGE = {
     "resume_import": "test_repo_blocks_cross_user_import_access",
     "chat_message": "test_repo_blocks_cross_user_chat_access",
     "chat_edit": "test_repo_blocks_cross_user_chat_access",
+    "vault_item": "test_repo_blocks_cross_user_vault_access",
 }
 
 
@@ -308,3 +309,22 @@ def test_db_rejects_chat_rows_for_another_users_resume() -> None:
         with pytest.raises(IntegrityError):
             s.commit()
         s.rollback()
+
+
+async def test_repo_blocks_cross_user_vault_access() -> None:
+    from app.schemas.vault import VaultItemIn
+    from app.vault import repo as vault
+
+    async with AsyncSessionLocal() as session:
+        alice, bob = await _two_users(session)
+        item = await vault.create_item(
+            session, alice, VaultItemIn(kind="achievement", title="Secret win", tags="private")
+        )
+        assert await vault.all_items(session, bob) == []
+        assert await vault.search(session, bob, q="secret") == []
+        assert await vault.get_item(session, bob, item.id) is None
+        data = VaultItemIn(kind="other", title="pwned")
+        assert await vault.update_item(session, bob, item.id, data) is None
+        assert await vault.delete_item(session, bob, item.id) is False
+        [mine] = await vault.all_items(session, alice)
+        assert mine.title == "Secret win"

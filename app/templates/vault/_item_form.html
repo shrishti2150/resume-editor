@@ -1,0 +1,16 @@
+{#- Vault item fields. Expects `f` (dict of values), `kinds`. -#}
+<div class="vault-grid">
+  <label>Type
+    <select name="kind">
+      {% for key, label in kinds.items() %}<option value="{{ key }}" {% if f.kind == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="wide">Title <input name="title" value="{{ f.title }}" maxlength="200" required
+         placeholder="e.g. Cut cloud costs by 30% at Northwind"></label>
+  <label>Start <input name="start_date" value="{{ f.start_date or '' }}" placeholder="YYYY-MM" maxlength="7"></label>
+  <label>End <input name="end_date" value="{{ f.end_date or '' }}" placeholder="YYYY-MM" maxlength="7"></label>
+  <label class="wide">Tags <input name="tags" value="{{ f.tags }}" placeholder="Comma-separated, e.g. leadership, aws"></label>
+  <label class="full">Notes
+    <textarea name="notes" rows="3" maxlength="4000" placeholder="Details, context, numbers, links. Free text.">{{ f.notes }}</textarea>
+  </label>
+</div>

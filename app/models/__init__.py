@@ -6,6 +6,7 @@ from app.models.ownership import UserOwned, install_user_scope_guard
 from app.models.resume import Resume, Version
 from app.models.resume_import import ResumeImport
 from app.models.user import AccessToken, OAuthAccount, User
+from app.models.vault import VaultItem
 
 install_user_scope_guard()
 
@@ -19,5 +20,6 @@ __all__ = [
     "ResumeImport",
     "User",
     "UserOwned",
+    "VaultItem",
     "Version",
 ]

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Career vault · {{ app_name }}{% endblock %}
+{% block head %}
+<style>
+  .vault-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+  .vault-grid label { display: grid; gap: .2rem; font-size: .85rem; color: #555; }
+  .vault-grid .wide { grid-column: span 2; } .vault-grid .full { grid-column: 1 / -1; }
+  .vault-grid input, .vault-grid select, .vault-grid textarea { font: inherit; padding: .35rem; width: 100%; box-sizing: border-box; }
+  form.vault-form { max-width: none; }
+  .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; max-width: none; margin: 1rem 0; }
+  .tagcloud { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 1rem; }
+  .tag { font-size: .8rem; background: #eef; padding: .1rem .45rem; border-radius: 1rem; text-decoration: none; color: #224; }
+  .tag.active { background: #224; color: #fff; }
+  .item { border: 1px solid #ddd; border-radius: .5rem; padding: .6rem .8rem; margin: .6rem 0; }
+  .item-head { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+  .kind { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; background: #f0f0f0; padding: .05rem .4rem; border-radius: .25rem; }
+  .notes { white-space: pre-wrap; margin: .3rem 0; }
+  .item-actions { display: flex; gap: .5rem; align-items: center; }
+</style>
+{% endblock %}
+{% block content %}
+<main>
+  <h1>Career vault</h1>
+  <p class="muted">Achievements, projects, metrics and skills that aren't in your resume yet. The AI may suggest
+    these when tailoring, always labelled as coming from your vault.</p>
+
+  <details class="item" {% if error_item == "new" or not total %}open{% endif %}>
+    <summary><strong>+ Add to vault</strong></summary>
+    <form class="vault-form" method="post" action="/vault">
+      {% with f = form if error_item == "new" else {"kind": "achievement"} %}{% include "vault/_item_form.html" %}{% endwith %}
+      {% if error_item == "new" %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <button type="submit">Add</button>
+    </form>
+  </details>
+
+  {% if total %}
+  <form class="filters" method="get" action="/vault" role="search">
+    <input name="q" value="{{ q }}" placeholder="Search title, notes, tags" aria-label="Search">
+    <select name="kind" aria-label="Type">
+      <option value="">All types</option>
+      {% for key, label in kinds.items() %}<option value="{{ key }}" {% if kind == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+    <button type="submit">Search</button>
+    {% if q or tag or kind %}<a href="/vault">Clear</a>{% endif %}
+  </form>
+  {% if tags %}
+  <div class="tagcloud" aria-label="Filter by tag">
+    {% for t, n in tags %}
+      <a class="tag {{ 'active' if t == tag }}" href="/vault?tag={{ t | urlencode }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}{% if kind %}&amp;kind={{ kind }}{% endif %}">#{{ t }} ({{ n }})</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <p class="muted">{{ items | length }} of {{ total }} item{{ "s" if total != 1 }}</p>
+  {% endif %}
+
+  {% for item in items %}
+    <article class="item" id="item-{{ item.id }}">
+      <div class="item-head">
+        <span class="kind">{{ kinds[item.kind] }}</span>
+        <strong>{{ item.title }}</strong>
+        {% if item.start_date or item.end_date %}<span class="muted">{{ item.start_date or "" }}{% if item.end_date %} – {{ item.end_date }}{% endif %}</span>{% endif %}
+      </div>
+      {% if item.notes %}<p class="notes">{{ item.notes }}</p>{% endif %}
+      {% if item.tags %}<div class="tagcloud">{% for t in item.tags %}<a class="tag" href="/vault?tag={{ t | urlencode }}">#{{ t }}</a>{% endfor %}</div>{% endif %}
+      <div class="item-actions">
+        <details {% if error_item == item.id|string %}open{% endif %}>
+          <summary>Edit</summary>
+          <form class="vault-form" method="post" action="/vault/{{ item.id }}">
+            {% set f = form if error_item == item.id|string else {"kind": item.kind, "title": item.title, "notes": item.notes,
+                 "start_date": item.start_date, "end_date": item.end_date, "tags": item.tags | join(", ")} %}
+            {% include "vault/_item_form.html" %}
+            {% if error_item == item.id|string %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+            <button type="submit">Save</button>
+          </form>
+        </details>
+        <form class="inline" method="post" action="/vault/{{ item.id }}/delete"
+              data-confirm="Delete “{{ item.title }}” from your vault?" onsubmit="return confirm(this.dataset.confirm)">
+          <button type="submit">Delete</button>
+        </form>
+      </div>
+    </article>
+  {% else %}
+    {% if total %}<p>No items match. <a href="/vault">Show all</a></p>{% endif %}
+  {% endfor %}
+</main>
+{% endblock %}
