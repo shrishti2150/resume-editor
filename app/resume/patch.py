@@ -32,6 +32,10 @@ class EditPatch(BaseModel):
     fields: dict[str, FieldValue] = Field(default_factory=dict)
     bullets: list[str] = Field(default_factory=list)  # insert entry: its bullet texts
     reason: str = ""
+    # Provenance (RE-37): set when the content comes from the user's career vault.
+    # The server verifies the ID belongs to the user and fills in the title itself.
+    vault_item_id: uuid.UUID | None = None
+    vault_item_title: str = ""
 
 
 class EditProposal(BaseModel):
@@ -84,6 +88,11 @@ PROPOSE_EDITS_TOOL: dict[str, Any] = {
                             "description": "insert of an entry only: its bullet texts.",
                         },
                         "reason": {"type": "string", "description": "Why, in one sentence."},
+                        "vault_item_id": {
+                            "type": "string",
+                            "description": "If this edit uses a fact from <vault>, the id from "
+                            "its [vault:<id>] line. Omit otherwise.",
+                        },
                     },
                     "required": ["op", "target_id", "reason"],
                 },

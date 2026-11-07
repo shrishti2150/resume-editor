@@ -56,10 +56,21 @@ async def add_edits(
     resume: Resume,
     message_id: uuid.UUID,
     patches: list[EditPatch],
+    vault_titles: dict[uuid.UUID, str] | None = None,
 ) -> list[ChatEdit]:
-    """Store proposed patches, marking any that don't apply to the current resume."""
+    """Store proposed patches, marking any that don't apply to the current resume.
+
+    ``vault_titles`` maps the user's own vault item IDs to titles. A patch claiming a
+    vault source keeps the label only if the ID is one of them; the title always comes
+    from the vault, never from the model.
+    """
+    vault_titles = vault_titles or {}
     items = []
     for patch in patches:
+        if patch.vault_item_id is not None and patch.vault_item_id in vault_titles:
+            patch = patch.model_copy(update={"vault_item_title": vault_titles[patch.vault_item_id]})
+        else:
+            patch = patch.model_copy(update={"vault_item_id": None, "vault_item_title": ""})
         error = validate_patch(resume.content, resume.settings, patch)
         items.append(
             ChatEdit(

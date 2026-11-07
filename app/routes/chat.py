@@ -154,8 +154,9 @@ async def _reply_stream(
             return
         edits: list[ChatEdit] = []
         if result.proposal and result.proposal.patches:
+            vault_titles = {i.id: i.title for i in await vault_repo.all_items(session, user_id)}
             edits = await chats.add_edits(
-                session, user_id, resume, message.id, result.proposal.patches
+                session, user_id, resume, message.id, result.proposal.patches, vault_titles
             )
         logger.info("chat reply saved message=%s edits=%s", message.id, len(edits))
         html = templates.get_template("chat/_message.html").render(
