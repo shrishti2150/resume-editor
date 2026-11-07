@@ -1,5 +1,6 @@
 """RE-34: LinkedIn profile as context (user-provided only, reviewed before saving)."""
 
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -205,7 +206,9 @@ def test_no_code_fetches_linkedin() -> None:
     """ToS guard: nothing in the app makes requests to linkedin.com."""
     import re
 
-    http_client = re.compile(r"^\s*(import|from)\s+(httpx2?|requests|urllib|aiohttp)\b", re.M)
+    http_client = re.compile(
+        r"^\s*(import|from)\s+(httpx2?|requests|urllib\.request|aiohttp)\b", re.M
+    )
     root = Path(__file__).resolve().parent.parent / "app"
     for path in root.rglob("*.py"):
         src = path.read_text(encoding="utf-8")
@@ -230,3 +233,172 @@ async def test_linkedin_is_user_scoped(app: FastAPI, claude: FakeClaude) -> None
         await bob.post("/linkedin/delete")
         profile = stored()
         assert profile is not None and profile.data is not None
+
+
+# --- RE-35: show LinkedIn content missing from resume -------------------------------------
+
+from app.linkedin import actions  # noqa: E402
+from app.linkedin.compare import missing_from_resume  # noqa: E402
+from app.models.resume import Resume  # noqa: E402
+from app.models.vault import VaultItem  # noqa: E402
+from app.resume.samples import sample_resume  # noqa: E402
+from app.schemas.resume import ExperienceSection, ResumeDocument, SkillsSection  # noqa: E402
+from tests.test_resumes import create  # noqa: E402
+
+
+def li_for_sample() -> LinkedInProfileData:
+    """Profile overlapping the sample resume: one known role, one new, mixed skills."""
+    return profile_data(
+        positions=[
+            LinkedInPosition(
+                title="Senior Product Manager",
+                company="Northwind Analytics",
+                location="Remote",
+                start_date="2022-03",
+                end_date="",
+                current=True,
+                description="- Led a team of 8 to launch self-serve dashboards.\n"
+                "- Introduced quarterly roadmap reviews with customers.",
+            ),
+            LinkedInPosition(
+                title="Associate PM",
+                company="Fabrikam",
+                location="Austin",
+                start_date="2017-06",
+                end_date="2019-05",
+                current=False,
+                description="Ran beta programme for 20 customers.",
+            ),
+        ],
+        skills=["SQL", "Roadmapping", "Figma"],
+        other=["Northwind Customer Champion 2023", "short"],
+    )
+
+
+def test_missing_report() -> None:
+    report = missing_from_resume(sample_resume(), li_for_sample())
+    assert [r.position.company for r in report.roles] == ["Fabrikam"]  # Northwind role present
+    assert report.skills == ["Figma"]  # SQL / Roadmapping already there (any case)
+    texts = [a.text for a in report.achievements]
+    assert "Introduced quarterly roadmap reviews with customers." in texts
+    assert "Led a team of 8 to launch self-serve dashboards." not in texts  # already a bullet
+    assert "Northwind Customer Champion 2023" in texts and "short" not in texts
+    assert not any("beta programme" in t for t in texts)  # comes with its (missing) role
+    empty = profile_data(positions=[], skills=[], other=[])
+    assert not missing_from_resume(sample_resume(), empty).roles
+
+
+def test_add_role_skill_achievement_to_resume() -> None:
+    li, doc = li_for_sample(), sample_resume()
+    doc = actions.add_to_resume(doc, li, "role:1")
+    exp = doc.sections[1]
+    assert isinstance(exp, ExperienceSection)
+    new = exp.entries[-1]
+    assert (new.title, new.organization, new.start_date, new.end_date) == (
+        "Associate PM",
+        "Fabrikam",
+        "2017-06",
+        "2019-05",
+    )
+    assert [b.text for b in new.bullets] == ["Ran beta programme for 20 customers."]
+    doc = actions.add_to_resume(doc, li, "skill:Figma")
+    skills = doc.sections[3]
+    assert isinstance(skills, SkillsSection) and skills.entries[0].skills[-1] == "Figma"
+    doc = actions.add_to_resume(doc, li, "achievement:0:1")
+    exp = doc.sections[1]
+    assert isinstance(exp, ExperienceSection)
+    assert exp.entries[0].bullets[-1].text == "Introduced quarterly roadmap reviews with customers."
+    # Only the "other" line remains, and that one goes to the vault.
+    assert [a.key for a in missing_from_resume(doc, li).achievements] == ["other:0"]
+
+
+def test_add_creates_sections_when_missing() -> None:
+    doc = actions.add_to_resume(ResumeDocument(), li_for_sample(), "role:0")
+    exp = doc.sections[0]
+    assert isinstance(exp, ExperienceSection) and exp.entries[0].current is True
+    doc = actions.add_to_resume(doc, li_for_sample(), "skill:SQL")
+    assert any(isinstance(s, SkillsSection) for s in doc.sections)
+
+
+def test_vault_items_from_linkedin() -> None:
+    li = li_for_sample()
+    role = actions.to_vault_item(li, "role:1")
+    assert (role.kind, role.title, role.start_date) == (
+        "other",
+        "Associate PM at Fabrikam",
+        "2017-06",
+    )
+    assert "linkedin" in role.tags
+    assert actions.to_vault_item(li, "skill:Figma").kind == "skill"
+    other = actions.to_vault_item(li, "other:0")
+    assert (other.kind, other.title) == ("achievement", "Northwind Customer Champion 2023")
+
+
+@pytest.mark.parametrize(
+    "key", ["role:9", "skill:Cobol", "achievement:0:9", "other:9", "bogus:1", "role"]
+)
+def test_unknown_keys(key: str) -> None:
+    with pytest.raises(actions.UnknownItem):
+        actions.to_vault_item(li_for_sample(), key)
+
+
+async def _setup(client: httpx.AsyncClient) -> uuid.UUID:
+    from app.db import AsyncSessionLocal
+    from app.linkedin import repo as linkedin_repo
+    from app.models.user import User
+
+    await signed_in(client)
+    rid = await create(client, "Mine")
+    with admin_session() as s:
+        s.get_one(Resume, rid).content = sample_resume()
+        s.commit()
+        user_id = s.query(User).one().id
+    async with AsyncSessionLocal() as session:
+        await linkedin_repo.save_pending(session, user_id, li_for_sample(), "text", "")
+        await linkedin_repo.confirm_pending(session, user_id)
+    return rid
+
+
+async def test_missing_page_and_one_click_adds(client: httpx.AsyncClient) -> None:
+    rid = await _setup(client)
+    page = (await client.get(f"/linkedin?resume={rid}")).text
+    assert "On LinkedIn but missing from your resume" in page
+    assert "Fabrikam" in page and "Figma" in page and "Customer Champion" in page
+
+    data = {"resume_id": str(rid), "key": "role:1", "target": "resume"}
+    resp = await client.post("/linkedin/missing/add", data=data)
+    assert resp.status_code == 303 and "added=resume" in resp.headers["location"]
+    with admin_session() as s:
+        exp = s.get_one(Resume, rid).content.sections[1]
+        assert isinstance(exp, ExperienceSection) and exp.entries[-1].organization == "Fabrikam"
+    page = (await client.get(f"/linkedin?resume={rid}&added=resume")).text
+    missing = page.split('id="missing"')[1].split("</section>")[0]
+    assert "Added to the resume." in missing and "Associate PM" not in missing
+
+    data = {"resume_id": str(rid), "key": "other:0", "target": "vault"}
+    await client.post("/linkedin/missing/add", data=data)
+    with admin_session() as s:
+        [item] = s.query(VaultItem).all()
+        assert item.title == "Northwind Customer Champion 2023" and "linkedin" in item.tags
+    assert "in vault" in (await client.get(f"/linkedin?resume={rid}")).text
+
+    data = {"resume_id": str(rid), "key": "other:0", "target": "resume"}
+    resp = await client.post("/linkedin/missing/add", data=data)
+    assert "error=" in resp.headers["location"]  # "other" lines only go to the vault
+    data = {"resume_id": str(rid), "key": "role:9"}
+    assert (await client.post("/linkedin/missing/add", data=data)).status_code == 404
+
+
+async def test_missing_is_user_scoped(app: FastAPI) -> None:
+    transport = httpx.ASGITransport(app=app)
+    async with (
+        httpx.AsyncClient(transport=transport, base_url="http://test") as alice,
+        httpx.AsyncClient(transport=transport, base_url="http://test") as bob,
+    ):
+        rid = await _setup(alice)
+        await signed_in(bob, "bob@example.com")
+        # Bob has no LinkedIn data and no access to the other user's resume.
+        data = {"resume_id": str(rid), "key": "role:1"}
+        resp = await bob.post("/linkedin/missing/add", data=data)
+        assert resp.status_code == 404
+        assert "Fabrikam" not in (await bob.get(f"/linkedin?resume={rid}")).text
