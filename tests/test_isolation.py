@@ -48,6 +48,7 @@ CROSS_USER_COVERAGE = {
     "chat_edit": "test_repo_blocks_cross_user_chat_access",
     "vault_item": "test_repo_blocks_cross_user_vault_access",
     "linkedin_profile": "test_repo_blocks_cross_user_linkedin_access",
+    "job_description": "test_repo_blocks_cross_user_job_access",
 }
 
 
@@ -344,3 +345,16 @@ async def test_repo_blocks_cross_user_linkedin_access() -> None:
         assert await linkedin.discard_pending(session, bob) is False
         assert await linkedin.delete_profile(session, bob) is False
         assert linkedin.confirmed(await linkedin.get_profile(session, alice)) is not None
+
+
+async def test_repo_blocks_cross_user_job_access() -> None:
+    from app.jobs import repo as jobs
+    from tests.test_jobs import analysis
+
+    async with AsyncSessionLocal() as session:
+        alice, bob = await _two_users(session)
+        job = await jobs.create_job(session, alice, text="JD text", analysis=analysis())
+        assert await jobs.list_jobs(session, bob) == []
+        assert await jobs.get_job(session, bob, job.id) is None
+        assert await jobs.delete_job(session, bob, job.id) is False
+        assert [j.id for j in await jobs.list_jobs(session, alice)] == [job.id]

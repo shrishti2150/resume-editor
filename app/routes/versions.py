@@ -9,6 +9,7 @@ from pydantic import BaseModel, StringConstraints, ValidationError
 
 from app.auth.users import CurrentUser
 from app.db import AsyncSessionDep
+from app.jobs import repo as jobs
 from app.resume import repo
 from app.resume.diff import compare, has_changes
 from app.routes.pages import render, templates
@@ -34,7 +35,16 @@ async def save_version(
     session: AsyncSessionDep,
     name: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
+    job_description_id: Annotated[str, Form()] = "",
 ) -> HTMLResponse | JSONResponse:
+    jd_id: uuid.UUID | None = None
+    if job_description_id:
+        try:
+            jd_id = uuid.UUID(job_description_id)
+        except ValueError:
+            jd_id = None
+        if jd_id is None or await jobs.get_job(session, user.id, jd_id) is None:
+            return JSONResponse({"detail": "Unknown job description."}, status_code=422)
     try:
         form = VersionForm(name=name, note=note)
     except ValidationError as exc:
@@ -45,7 +55,7 @@ async def save_version(
             else f"The {field} is too long."
         )
         return JSONResponse({"detail": message}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
-    version = await repo.save_version(session, user.id, resume_id, form.name, form.note)
+    version = await repo.save_version(session, user.id, resume_id, form.name, form.note, jd_id)
     if version is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
     resume = await repo.get_resume(session, user.id, resume_id)
@@ -63,7 +73,15 @@ async def versions_page(
     if resume is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
     versions = await repo.list_versions(session, user.id, resume_id)
-    return render(request, "versions/list.html", user=user, resume=resume, versions=versions)
+    jd_titles = {j.id: j.title for j in await jobs.list_jobs(session, user.id)}
+    return render(
+        request,
+        "versions/list.html",
+        user=user,
+        resume=resume,
+        versions=versions,
+        jd_titles=jd_titles,
+    )
 
 
 DRAFT = "draft"

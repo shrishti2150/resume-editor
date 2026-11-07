@@ -87,7 +87,13 @@ class Version(UserOwned, Base):
     content: Mapped[ResumeDocument] = mapped_column(ResumeDocumentJSON())
     settings: Mapped[ResumeSettings] = mapped_column(ResumeSettingsJSON())
     created_at: Mapped[datetime] = mapped_column(TIMESTAMPAware(timezone=True), default=utcnow)
-    # job_description_id arrives with the JobDescription model (RE-23).
+    # The job description this version was tailored to / saved for (RE-23).
+    job_description_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID,
+        ForeignKey("job_description.id", ondelete="SET NULL", name="fk_version_job_description"),
+        nullable=True,
+        index=True,
+    )
 
     resume: Mapped[Resume] = relationship(
         back_populates="versions", primaryjoin="Resume.id == foreign(Version.resume_id)"

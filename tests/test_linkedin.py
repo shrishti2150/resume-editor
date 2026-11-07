@@ -210,9 +210,11 @@ def test_no_code_fetches_linkedin() -> None:
         r"^\s*(import|from)\s+(httpx2?|requests|urllib\.request|aiohttp)\b", re.M
     )
     root = Path(__file__).resolve().parent.parent / "app"
+    # app/jobs/fetch.py mentions linkedin.com only to *refuse* it (tested in test_jobs).
+    allowed = {root / "jobs" / "fetch.py"}
     for path in root.rglob("*.py"):
         src = path.read_text(encoding="utf-8")
-        if "linkedin.com" in src:
+        if "linkedin.com" in src and path not in allowed:
             assert not http_client.search(src), (
                 f"{path} mentions linkedin.com and imports an HTTP client"
             )

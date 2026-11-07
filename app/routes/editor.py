@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.auth.users import CurrentUser
 from app.db import AsyncSessionDep
+from app.jobs import repo as jobs_repo
 from app.linkedin import repo as linkedin_repo
 from app.models.resume import Resume
 from app.resume import edit, repo
@@ -118,6 +119,7 @@ async def editor_page(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
     chat = await chat_context(session, user.id, resume)
     versions = await repo.list_versions(session, user.id, resume.id)
+    job_list = await jobs_repo.list_jobs(session, user.id)
     has_vault = bool(await vault_repo.all_items(session, user.id))
     has_linkedin = (
         linkedin_repo.confirmed(await linkedin_repo.get_profile(session, user.id)) is not None
@@ -128,6 +130,7 @@ async def editor_page(
         user=user,
         chat=chat,
         versions=versions,
+        jobs=job_list,
         has_vault=has_vault,
         has_linkedin=has_linkedin,
         **_editor_context(resume),

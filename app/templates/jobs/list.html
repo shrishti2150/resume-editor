@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Job descriptions · {{ app_name }}{% endblock %}
+{% block head %}
+<style>
+  .card { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin: 1rem 0; }
+  form.wide { max-width: none; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+</style>
+{% endblock %}
+{% block content %}
+<main>
+  <h1>Job descriptions</h1>
+  <p class="muted">Paste a job description (or give a link) to see what it asks for. Then tailor a resume to it.</p>
+
+  <section class="card">
+    <h2>Add a job description</h2>
+    <form class="wide" method="post" action="/jobs"
+          onsubmit="this.querySelector('button').disabled = true; document.getElementById('jd-working').hidden = false;">
+      <textarea name="text" rows="9" placeholder="Paste the full job description here">{{ form.text }}</textarea>
+      <label>…or a link to the posting <input name="url" value="{{ form.url }}" placeholder="https://careers.example.com/jobs/123"></label>
+      <p class="muted">Links are fetched once to read the text. Pages that need a login or JavaScript (and LinkedIn) won't work; paste the text instead.</p>
+      <div class="grid2">
+        <label>Title (optional) <input name="title" value="{{ form.title }}" maxlength="200"></label>
+        <label>Company (optional) <input name="company" value="{{ form.company }}" maxlength="200"></label>
+      </div>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <button type="submit">Analyse</button>
+      <p id="jd-working" class="muted" role="status" hidden>Reading the job description…</p>
+    </form>
+  </section>
+
+  {% if jobs %}
+  <table>
+    <thead><tr><th>Job</th><th>Added</th><th></th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr>
+        <td><a href="/jobs/{{ j.id }}"><strong>{{ j.title }}</strong></a>{% if j.company %} · {{ j.company }}{% endif %}</td>
+        <td class="muted">{{ j.created_at.strftime("%b %d, %Y") }}</td>
+        <td>
+          <form class="inline" method="post" action="/jobs/{{ j.id }}/delete"
+                data-confirm="Delete “{{ j.title }}”? Versions tailored to it are kept." onsubmit="return confirm(this.dataset.confirm)">
+            <button type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</main>
+{% endblock %}
