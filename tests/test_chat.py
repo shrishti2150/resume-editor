@@ -650,3 +650,118 @@ async def test_real_sdk_streaming_round_trip() -> None:
     assert body["stream"] is True
     assert body["tools"][0]["name"] == "propose_edits"
     assert body["tool_choice"] == {"type": "auto"}
+
+
+# --- RE-21: vault + LinkedIn context when enabled ------------------------------------------
+
+
+async def _add_context_data(client: httpx.AsyncClient) -> None:
+    await client.post(
+        "/vault",
+        data={
+            "kind": "achievement",
+            "title": "Won the 2023 hackathon",
+            "notes": "Team of 3",
+            "tags": "awards",
+            "start_date": "",
+            "end_date": "",
+        },
+    )
+    from app.db import AsyncSessionLocal
+    from app.linkedin import repo as linkedin_repo
+    from tests.test_linkedin import profile_data
+
+    with admin_session() as s:
+        from app.models.user import User
+
+        user_id = s.query(User).one().id
+    async with AsyncSessionLocal() as session:
+        await linkedin_repo.save_pending(session, user_id, profile_data(), "text", "")
+        await linkedin_repo.confirm_pending(session, user_id)
+
+
+async def test_vault_and_linkedin_only_when_enabled(
+    client: httpx.AsyncClient, claude: FakeClaude
+) -> None:
+    rid = await with_sample(client)
+    page = (await client.get(f"/resumes/{rid}")).text
+    assert "Use my vault" not in page and "Use my LinkedIn" not in page  # no data yet
+
+    await _add_context_data(client)
+    page = (await client.get(f"/resumes/{rid}")).text
+    assert "Use my vault" in page and "Use my LinkedIn" in page
+
+    await client.post(f"/resumes/{rid}/chat", data={"message": "plain"})
+    plain = claude.calls[-1]["messages"][-1]["content"]
+    assert "<vault>" not in plain and "<linkedin>" not in plain
+
+    await client.post(
+        f"/resumes/{rid}/chat", data={"message": "with vault", "include_vault": "true"}
+    )
+    content = claude.calls[-1]["messages"][-1]["content"]
+    assert "<vault>" in content and "Won the 2023 hackathon" in content and "#awards" in content
+    assert "[vault:" in content and "<linkedin>" not in content
+
+    await client.post(
+        f"/resumes/{rid}/chat",
+        data={"message": "both", "include_vault": "true", "include_linkedin": "true"},
+    )
+    content = claude.calls[-1]["messages"][-1]["content"]
+    assert "<linkedin>" in content and "Role: Data Engineer at Initech" in content
+    assert content.index("<resume_json>") < content.index("<vault>") < content.index("<linkedin>")
+
+
+async def test_enabling_context_without_data_is_harmless(
+    client: httpx.AsyncClient, claude: FakeClaude
+) -> None:
+    rid = await with_sample(client)
+    await client.post(
+        f"/resumes/{rid}/chat",
+        data={"message": "x", "include_vault": "true", "include_linkedin": "true"},
+    )
+    content = claude.calls[-1]["messages"][-1]["content"]
+    assert "<vault>" not in content and "<linkedin>" not in content
+
+
+def test_vault_text_budget_reports_omissions() -> None:
+    from app.models.vault import VaultItem
+    from app.vault.context import vault_text
+
+    vault_items = [
+        VaultItem(
+            id=uuid.uuid4(),
+            kind="skill",
+            title=f"Skill {i} " + "x" * 80,
+            notes="",
+            tags=[],
+            start_date=None,
+            end_date=None,
+        )
+        for i in range(10)
+    ]
+    text = vault_text(vault_items, budget=300)
+    assert text.count("[vault:") < 10
+    assert "more vault items omitted for length" in text
+
+
+async def test_other_users_vault_never_in_context(app: FastAPI, claude: FakeClaude) -> None:
+    transport = httpx.ASGITransport(app=app)
+    async with (
+        httpx.AsyncClient(transport=transport, base_url="http://test") as alice,
+        httpx.AsyncClient(transport=transport, base_url="http://test") as bob,
+    ):
+        rid = await with_sample(alice)
+        await signed_in(bob, "bob@example.com")
+        await bob.post(
+            "/vault",
+            data={
+                "kind": "other",
+                "title": "BOB SECRET",
+                "notes": "",
+                "tags": "",
+                "start_date": "",
+                "end_date": "",
+            },
+        )
+        await alice.post(f"/resumes/{rid}/chat", data={"message": "x", "include_vault": "true"})
+        assert "BOB SECRET" not in claude.calls[-1]["messages"][-1]["content"]

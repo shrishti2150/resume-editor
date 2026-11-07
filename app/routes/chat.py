@@ -25,12 +25,16 @@ from app.auth.users import CurrentUser
 from app.chat import repo as chats
 from app.config import get_settings
 from app.db import AsyncSessionDep, AsyncSessionLocal
+from app.linkedin import repo as linkedin_repo
 from app.models.chat import ChatEdit, ChatMessage
 from app.models.resume import Resume
 from app.resume import repo as resumes
 from app.resume.patch import EditPatch, PatchError, review_rows
 from app.resume.richtext import render_chat
 from app.routes.pages import templates
+from app.schemas.linkedin import profile_text
+from app.vault import repo as vault_repo
+from app.vault.context import vault_text
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/resumes")
@@ -92,6 +96,8 @@ async def _reply_stream(
     user_id: uuid.UUID,
     resume_id: uuid.UUID,
     text: str,
+    include_vault: bool = False,
+    include_linkedin: bool = False,
 ) -> AsyncIterator[str]:
     # Own sessions: the request-scoped one may already be closed while we stream.
     async with AsyncSessionLocal() as session:
@@ -102,13 +108,19 @@ async def _reply_stream(
         past = await chats.list_messages(session, user_id, resume_id)
         past_edits = await chats.edits_by_message(session, user_id, resume_id)
         history = [HistoryItem(m.role, _history_text(m, past_edits.get(m.id, []))) for m in past]
+        # Optional, user-enabled context (RE-21). Both come only from this user's data.
+        vault_part = (
+            vault_text(await vault_repo.all_items(session, user_id)) if include_vault else ""
+        )
+        profile = linkedin_repo.confirmed(await linkedin_repo.get_profile(session, user_id))
+        linkedin_part = profile_text(profile) if include_linkedin and profile else ""
         try:
             chat_request = build_chat_request(
                 doc=resume.content,
                 settings=resume.settings,
                 history=history,
                 user_message=text,
-                extra=ExtraContext(),  # Vault (RE-10) and LinkedIn (RE-9) plug in here.
+                extra=ExtraContext(vault=vault_part, linkedin=linkedin_part),
             )
         except ContextTooLarge as exc:
             yield _sse("error", {"message": str(exc)})
@@ -160,6 +172,8 @@ async def send(
     session: AsyncSessionDep,
     ai: AIClient,
     message: Annotated[str, Form()],
+    include_vault: Annotated[bool, Form()] = False,
+    include_linkedin: Annotated[bool, Form()] = False,
 ) -> StreamingResponse | JSONResponse:
     text = message.strip()
     if not text:
@@ -176,7 +190,7 @@ async def send(
             status_code=429,
         )
     return StreamingResponse(
-        _reply_stream(request, ai, user.id, resume_id, text),
+        _reply_stream(request, ai, user.id, resume_id, text, include_vault, include_linkedin),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

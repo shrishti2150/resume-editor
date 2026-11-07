@@ -50,6 +50,8 @@
   .edit-actions { display: flex; gap: .35rem; margin-top: .35rem; }
   .edit-actions button { padding: .2rem .6rem; }
   .chat-form { border-top: 1px solid #ddd; padding: .5rem; max-width: none; gap: .4rem; }
+  .chat-context { display: flex; gap: .8rem; font-size: .8rem; color: #555; }
+  .chat-context label { display: inline-flex; gap: .25rem; align-items: center; }
   .chat-send { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
   #chat-status { font-size: .8rem; }
   #chat-status.error { color: #b00020; }
@@ -272,7 +274,11 @@
     try {
       const response = await fetch(form.dataset.url, {
         method: "POST", credentials: "same-origin",
-        body: new URLSearchParams({message: text}),
+        body: (() => {
+          const params = new URLSearchParams({message: text});
+          for (const box of form.querySelectorAll(".chat-context input:checked")) params.set(box.name, "true");
+          return params;
+        })(),
       });
       if (!response.ok) {
         let msg = "Could not send. Please try again.";
@@ -302,6 +308,13 @@
     }
   }
 
+  // Remember the context toggles per browser.
+  for (const box of form.querySelectorAll("input[data-remember]")) {
+    try { box.checked = localStorage.getItem(box.dataset.remember) === "1"; } catch (_) {}
+    box.addEventListener("change", () => {
+      try { localStorage.setItem(box.dataset.remember, box.checked ? "1" : ""); } catch (_) {}
+    });
+  }
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   box.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }

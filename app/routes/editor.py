@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.auth.users import CurrentUser
 from app.db import AsyncSessionDep
+from app.linkedin import repo as linkedin_repo
 from app.models.resume import Resume
 from app.resume import edit, repo
 from app.resume.fields import FIELD_SPECS, describe_error, display_value, specs_for
@@ -24,6 +25,7 @@ from app.resume.render import DEFAULT_TEMPLATE, TEMPLATES, render_resume
 from app.routes.chat import chat_context
 from app.routes.pages import render, templates
 from app.schemas.resume import ResumeDocument
+from app.vault import repo as vault_repo
 
 router = APIRouter(prefix="/resumes")
 ALL_SPECS = [s for specs in FIELD_SPECS.values() for s in specs]
@@ -115,12 +117,18 @@ async def editor_page(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
     chat = await chat_context(session, user.id, resume)
     versions = await repo.list_versions(session, user.id, resume.id)
+    has_vault = bool(await vault_repo.all_items(session, user.id))
+    has_linkedin = (
+        linkedin_repo.confirmed(await linkedin_repo.get_profile(session, user.id)) is not None
+    )
     return render(
         request,
         "resumes/editor.html",
         user=user,
         chat=chat,
         versions=versions,
+        has_vault=has_vault,
+        has_linkedin=has_linkedin,
         **_editor_context(resume),
     )
 
