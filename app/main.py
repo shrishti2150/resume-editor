@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 
 from app.config import get_settings
-from app.routes import chat, editor, health, imports, pages, resumes
+from app.routes import chat, editor, health, imports, pages, resumes, versions
 from app.routes.auth import build_auth_router
 
 
@@ -15,6 +15,7 @@ def create_app() -> FastAPI:
     app.include_router(resumes.router)
     app.include_router(editor.router)
     app.include_router(chat.router)
+    app.include_router(versions.router)
     app.include_router(imports.router)
     app.include_router(pages.router)
     return app

@@ -114,7 +114,15 @@ async def editor_page(
     if resume is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
     chat = await chat_context(session, user.id, resume)
-    return render(request, "resumes/editor.html", user=user, chat=chat, **_editor_context(resume))
+    versions = await repo.list_versions(session, user.id, resume.id)
+    return render(
+        request,
+        "resumes/editor.html",
+        user=user,
+        chat=chat,
+        versions=versions,
+        **_editor_context(resume),
+    )
 
 
 # --- autosave -----------------------------------------------------------------------

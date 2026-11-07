@@ -7,6 +7,11 @@
   .editor-top h1 { margin: 0; font-size: 1.4rem; }
   .template-picker { display: inline-flex; gap: .4rem; align-items: center; max-width: none; }
   .template-picker label { font-size: .85rem; color: #555; }
+  .version-info { font-size: .85rem; color: #555; }
+  .save-version { position: relative; font-size: .9rem; }
+  .save-version summary { cursor: pointer; }
+  .save-version form { position: absolute; z-index: 5; top: 1.6rem; left: 0; background: #fff; border: 1px solid #ccc;
+    border-radius: .4rem; padding: .6rem; width: 18rem; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
   #save-status { margin-left: auto; font-size: .9rem; color: #555; }
   #save-status.dirty { color: #8a5a00; }
   #save-status.error { color: #b00020; }
@@ -93,6 +98,18 @@
         {% endfor %}
       </select>
     </form>
+    {% include "resumes/_version_info.html" %}
+    <details class="save-version">
+      <summary>Save version</summary>
+      <form hx-post="/resumes/{{ resume.id }}/versions" hx-target="#version-info" hx-swap="outerHTML"
+            hx-sync="#editor:queue all"
+            hx-on::after-request="if (event.detail.successful) { this.reset(); this.closest('details').open = false; }">
+        <input name="name" placeholder="e.g. Acme - Sr PM" maxlength="100" required aria-label="Version name">
+        <input name="note" placeholder="Note (optional)" maxlength="1000" aria-label="Version note">
+        <button type="submit">Save</button>
+        <p class="error" role="alert"></p>
+      </form>
+    </details>
     <span id="save-status" class="saved" role="status" aria-live="polite">All changes saved</span>
   </div>
 

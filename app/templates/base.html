@@ -62,7 +62,8 @@
       let msg = "Something went wrong. Please try again.";
       try {
         const detail = JSON.parse(evt.detail.xhr.responseText).detail;
-        if (typeof detail === "string") msg = AUTH_ERRORS[detail] || msg;
+        // FastAPI Users sends codes (LOGIN_BAD_CREDENTIALS); our routes send readable text.
+        if (typeof detail === "string") msg = AUTH_ERRORS[detail] || (/^[A-Z_]+$/.test(detail) ? msg : detail);
         else if (detail && detail.reason) msg = detail.reason;
         else if (Array.isArray(detail)) msg = "Please check the form fields.";
       } catch (_) {}
