@@ -20,7 +20,10 @@ _DATE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2]))?$")
 
 
 def norm(text: str) -> str:
-    return " ".join(re.sub(r"[^a-z0-9+#.% ]", " ", to_plain(text).lower()).split())
+    """Lowercase words; keeps '.' inside terms (node.js) but not at word edges ("SQL.")."""
+    raw = re.sub(r"[^a-z0-9+#.% ]", " ", to_plain(text).lower()).split()
+    words = (w.strip(".") for w in raw)
+    return " ".join(w for w in words if w)
 
 
 def similar(a: str, b: str) -> float:
