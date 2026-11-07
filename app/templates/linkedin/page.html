@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}LinkedIn · {{ app_name }}{% endblock %}
+{% block head %}
+<style>
+  .card { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin: 1rem 0; }
+  .card.review { border-color: #d9a400; background: #fffbea; }
+  .li-profile h3 { font-size: .95rem; margin: .8rem 0 .2rem; }
+  .li-profile ul { margin: .2rem 0 .2rem 1.1rem; padding: 0; }
+  .pre { white-space: pre-wrap; }
+  form.wide { max-width: none; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; }
+  .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+</style>
+{% endblock %}
+{% block content %}
+<main>
+  <h1>LinkedIn context</h1>
+  <p class="muted">Give the AI your LinkedIn profile as extra context. We never visit or scrape LinkedIn.
+    We only use what you upload or paste here. To get the PDF: on your LinkedIn profile, click
+    <strong>More → Save to PDF</strong>.</p>
+
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if pending %}
+    <section class="card review" id="review">
+      <h2>Review what we found</h2>
+      <p class="muted">Check this is right before saving. Nothing is used until you confirm.</p>
+      {% with d = pending %}{% include "linkedin/_profile.html" %}{% endwith %}
+      <div class="row">
+        <form method="post" action="/linkedin/confirm"><button type="submit">Save as my LinkedIn context</button></form>
+        <form method="post" action="/linkedin/discard"><button type="submit">Discard</button></form>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if data %}
+    <section class="card">
+      <h2>Your saved LinkedIn context</h2>
+      {% with d = data %}{% include "linkedin/_profile.html" %}{% endwith %}
+      <form method="post" action="/linkedin/delete" onsubmit="return confirm('Delete your saved LinkedIn context?')">
+        <button type="submit">Delete LinkedIn context</button>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>{{ "Update from LinkedIn" if data else "Add your LinkedIn profile" }}</h2>
+    <form class="wide" method="post" action="/linkedin/parse" enctype="multipart/form-data"
+          onsubmit="this.querySelector('button').disabled = true; document.getElementById('li-working').hidden = false;">
+      <label>LinkedIn PDF export <input type="file" name="file" accept=".pdf,application/pdf"></label>
+      <p class="muted">or paste your profile text:</p>
+      <textarea name="text" rows="6" placeholder="Paste the text of your LinkedIn profile"></textarea>
+      <label>Profile URL (optional, for reference only)
+        <input name="url" value="{{ profile.url if profile else '' }}" placeholder="https://www.linkedin.com/in/your-name"></label>
+      <button type="submit">Read profile</button>
+      <p id="li-working" class="muted" role="status" hidden>Reading your profile… this can take up to a minute.</p>
+    </form>
+  </section>
+
+  {% if profile and profile.url %}
+    <p class="muted">Saved URL: <a href="{{ profile.url }}" rel="noopener noreferrer" target="_blank">{{ profile.url }}</a></p>
+  {% endif %}
+</main>
+{% endblock %}
