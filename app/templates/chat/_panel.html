@@ -14,6 +14,12 @@
     </div>
     <form id="chat-form" class="chat-form" data-url="/resumes/{{ resume.id }}/chat">
       <textarea name="message" rows="3" maxlength="4000" placeholder="Ask the assistant…" required></textarea>
+      {% if has_vault or has_linkedin %}
+      <div class="chat-context" aria-label="Extra context for the assistant">
+        {% if has_vault %}<label title="Let the assistant see your career vault"><input type="checkbox" name="include_vault" data-remember="chat-vault"> Use my vault</label>{% endif %}
+        {% if has_linkedin %}<label title="Let the assistant see your saved LinkedIn profile"><input type="checkbox" name="include_linkedin" data-remember="chat-linkedin"> Use my LinkedIn</label>{% endif %}
+      </div>
+      {% endif %}
       <div class="chat-send">
         <span id="chat-status" class="muted" role="status"></span>
         <button type="submit">Send</button>
