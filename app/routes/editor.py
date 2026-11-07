@@ -21,6 +21,7 @@ from app.models.resume import Resume
 from app.resume import edit, repo
 from app.resume.fields import FIELD_SPECS, describe_error, display_value, specs_for
 from app.resume.render import DEFAULT_TEMPLATE, TEMPLATES, render_resume
+from app.routes.chat import chat_context
 from app.routes.pages import render, templates
 from app.schemas.resume import ResumeDocument
 
@@ -112,7 +113,8 @@ async def editor_page(
     resume = await repo.get_resume(session, user.id, resume_id)
     if resume is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
-    return render(request, "resumes/editor.html", user=user, **_editor_context(resume))
+    chat = await chat_context(session, user.id, resume)
+    return render(request, "resumes/editor.html", user=user, chat=chat, **_editor_context(resume))
 
 
 # --- autosave -----------------------------------------------------------------------

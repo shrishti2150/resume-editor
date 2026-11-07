@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     ai_imports_per_hour: int = 10
     ai_import_max_tokens: int = 16000  # output cap per import; lower if a gateway key limits spend
 
+    # Chat (RE-20)
+    ai_chat_max_tokens: int = 8000
+    ai_chat_messages_per_hour: int = 60
+
     # Public base URL, used to build links in verification / reset emails.
     base_url: str = "http://localhost:8000"
 

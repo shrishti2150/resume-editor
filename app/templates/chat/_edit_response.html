@@ -1,0 +1,5 @@
+{% include "chat/_edit_card.html" %}
+{% if refresh %}
+  {% with oob = True %}{% include "resumes/_editor_panel.html" %}{% endwith %}
+  {% include "resumes/_preview_oob.html" %}
+{% endif %}

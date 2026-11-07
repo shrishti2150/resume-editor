@@ -11,8 +11,43 @@
   #save-status.dirty { color: #8a5a00; }
   #save-status.error { color: #b00020; }
   #save-status.saved { color: #1b5e20; }
-  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 1rem; }
-  @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22rem; gap: 1.25rem; margin-top: 1rem; }
+  .workspace.chat-collapsed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.5rem; }
+  @media (max-width: 1200px) { .workspace, .workspace.chat-collapsed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .chat-panel { grid-column: 1 / -1; position: static !important; max-height: none !important; } }
+  @media (max-width: 900px) { .workspace, .workspace.chat-collapsed { grid-template-columns: 1fr; } }
+  .chat-panel { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); display: flex; flex-direction: column;
+    border: 1px solid #ddd; border-radius: .5rem; background: #fafafa; }
+  .chat-head { display: flex; align-items: center; justify-content: space-between; padding: .5rem .75rem; border-bottom: 1px solid #ddd; }
+  .chat-collapsed .chat-head strong, .chat-collapsed .chat-body { display: none; }
+  .chat-collapsed .chat-head { border: 0; padding: .5rem .25rem; justify-content: center; }
+  .chat-body { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .chat-log { overflow-y: auto; padding: .75rem; display: grid; gap: .6rem; flex: 1; min-height: 12rem; align-content: start; }
+  .chat-msg { padding: .5rem .65rem; border-radius: .5rem; font-size: .92rem; line-height: 1.4; }
+  .chat-msg.user { background: #e8f0fe; justify-self: end; max-width: 85%; white-space: pre-wrap; }
+  .chat-msg.assistant { background: #fff; border: 1px solid #e3e3e3; }
+  .chat-msg p { margin: .2rem 0; }
+  .chat-msg ul { margin: .2rem 0 .2rem 1.1rem; padding: 0; }
+  .chat-msg.streaming .chat-text { white-space: pre-wrap; }
+  .edits { display: grid; gap: .5rem; margin-top: .5rem; }
+  .edit-card { border: 1px solid #d0d7e2; border-radius: .4rem; padding: .45rem .6rem; background: #fbfcff; }
+  .edit-card.status-applied { border-color: #6aa86a; background: #f5fbf5; }
+  .edit-card.status-rejected, .edit-card.status-undone { opacity: .7; }
+  .edit-card.status-invalid { border-color: #d9a400; background: #fffbea; }
+  .edit-head { display: flex; justify-content: space-between; align-items: center; }
+  .edit-status { font-size: .8rem; color: #555; }
+  .edit-reason { margin: .25rem 0; font-size: .85rem; color: #444; }
+  .edit-diff { margin: .25rem 0; font-size: .88rem; }
+  .edit-diff dt { font-size: .75rem; color: #666; margin-top: .2rem; }
+  .edit-diff dd { margin: 0; white-space: pre-wrap; }
+  ins { background: #d9f7d9; text-decoration: none; }
+  del { background: #fde0e0; color: #7a2020; }
+  .edit-actions { display: flex; gap: .35rem; margin-top: .35rem; }
+  .edit-actions button { padding: .2rem .6rem; }
+  .chat-form { border-top: 1px solid #ddd; padding: .5rem; max-width: none; gap: .4rem; }
+  .chat-send { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  #chat-status { font-size: .8rem; }
+  #chat-status.error { color: #b00020; }
   .card { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin-bottom: 1rem; background: #fff; }
   .card-title { font-size: 1rem; margin: 0 0 .5rem; }
   .card-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem; }
@@ -61,11 +96,12 @@
     <span id="save-status" class="saved" role="status" aria-live="polite">All changes saved</span>
   </div>
 
-  <div class="workspace">
+  <div class="workspace" id="workspace">
     <div>{% include "resumes/_editor_panel.html" %}</div>
     <aside class="preview-pane" aria-label="Live preview">
       <div class="page"><div id="preview">{{ preview }}</div></div>
     </aside>
+    {% include "chat/_panel.html" %}
   </div>
 </main>
 
@@ -141,6 +177,127 @@
     if (!(e.ctrlKey || e.metaKey) || !e.target.matches("textarea[data-rich]")) return;
     const key = e.key.toLowerCase();
     if (key === "b" || key === "i") { e.preventDefault(); wrap(e.target, key === "b" ? "**" : "*"); }
+  });
+})();
+
+// --- Chat panel (RE-20) ---------------------------------------------------------------
+(() => {
+  const workspace = document.getElementById("workspace");
+  const toggle = document.getElementById("chat-toggle");
+  const log = document.getElementById("chat-log");
+  const form = document.getElementById("chat-form");
+  const box = form.querySelector("textarea");
+  const send = form.querySelector("button[type=submit]");
+  const status = document.getElementById("chat-status");
+  const KEY = "chat-collapsed";
+
+  function setCollapsed(on) {
+    workspace.classList.toggle("chat-collapsed", on);
+    toggle.textContent = on ? "\u27e8" : "\u27e9";
+    toggle.title = on ? "Open assistant" : "Collapse";
+    toggle.setAttribute("aria-expanded", String(!on));
+    try { localStorage.setItem(KEY, on ? "1" : ""); } catch (_) {}
+  }
+  let startCollapsed = false;
+  try { startCollapsed = localStorage.getItem(KEY) === "1"; } catch (_) {}
+  setCollapsed(startCollapsed);
+  toggle.addEventListener("click", () => setCollapsed(!workspace.classList.contains("chat-collapsed")));
+
+  const scrollDown = () => { log.scrollTop = log.scrollHeight; };
+  scrollDown();
+
+  function bubble(role, text) {
+    log.querySelector(".chat-empty")?.remove();
+    const el = document.createElement("div");
+    el.className = "chat-msg " + role;
+    const inner = document.createElement("div");
+    inner.className = "chat-text";
+    inner.textContent = text;
+    el.appendChild(inner);
+    log.appendChild(el);
+    scrollDown();
+    return el;
+  }
+
+  // Parse a text/event-stream body incrementally.
+  async function* events(response) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      let cut;
+      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+        const raw = buffer.slice(0, cut);
+        buffer = buffer.slice(cut + 2);
+        let event = "message", data = "";
+        for (const line of raw.split("\n")) {
+          if (line.startsWith("event: ")) event = line.slice(7);
+          else if (line.startsWith("data: ")) data += line.slice(6);
+        }
+        yield {event, data: data ? JSON.parse(data) : {}};
+      }
+    }
+  }
+
+  async function submit() {
+    const text = box.value.trim();
+    if (!text || send.disabled) return;
+    send.disabled = true;
+    status.className = "muted";
+    status.textContent = "Thinking\u2026";
+    bubble("user", text);
+    box.value = "";
+    const reply = bubble("assistant streaming", "");
+    const replyText = reply.querySelector(".chat-text");
+    try {
+      const response = await fetch(form.dataset.url, {
+        method: "POST", credentials: "same-origin",
+        body: new URLSearchParams({message: text}),
+      });
+      if (!response.ok) {
+        let msg = "Could not send. Please try again.";
+        try { msg = (await response.json()).detail || msg; } catch (_) {}
+        throw new Error(msg);
+      }
+      for await (const {event, data} of events(response)) {
+        if (event === "delta") { replyText.textContent += data.text; scrollDown(); }
+        else if (event === "error") throw new Error(data.message);
+        else if (event === "done") {
+          const tpl = document.createElement("template");
+          tpl.innerHTML = data.html.trim();
+          const final = tpl.content.firstElementChild;
+          reply.replaceWith(final);
+          htmx.process(final);  // activate Apply / Reject buttons
+          scrollDown();
+        }
+      }
+      status.textContent = "";
+    } catch (err) {
+      reply.remove();
+      status.className = "error";
+      status.textContent = err.message;
+      box.value = box.value || text;
+    } finally {
+      send.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+  });
+
+  // Report failed apply / undo (e.g. "edited since") on the chat status line.
+  document.addEventListener("htmx:afterRequest", (e) => {
+    const card = e.detail.elt.closest ? e.detail.elt.closest(".edit-card") : null;
+    if (!card || e.detail.successful) return;
+    let msg = "That did not work. Please try again.";
+    try { msg = JSON.parse(e.detail.xhr.responseText).detail || msg; } catch (_) {}
+    status.className = "error";
+    status.textContent = msg;
   });
 })();
 </script>

@@ -59,7 +59,7 @@
   {% endif %}
 {% endmacro %}
 
-<div id="editor" hx-sync="this:queue all">
+<div id="editor" hx-sync="this:queue all"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
   <section class="card">
     <h2 class="card-title">Contact</h2>
     {{ node_form(doc.contact, "grid") }}

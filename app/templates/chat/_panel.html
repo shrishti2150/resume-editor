@@ -1,0 +1,23 @@
+{#- Chat side panel. Expects `resume` and `chat` (list of message views). -#}
+<aside id="chat-panel" class="chat-panel" aria-label="AI assistant">
+  <div class="chat-head">
+    <strong>Assistant</strong>
+    <button type="button" id="chat-toggle" aria-controls="chat-body" aria-expanded="true" title="Collapse">⟩</button>
+  </div>
+  <div id="chat-body" class="chat-body">
+    <div id="chat-log" class="chat-log" aria-live="polite">
+      {% for m in chat %}{% include "chat/_message.html" %}{% else %}
+        <p class="muted chat-empty">Ask for feedback or edits, e.g. “Tighten my experience bullets” or
+          “What's missing for a product manager role?” I'll only use what's in your resume and what you tell me.
+          Edits appear as suggestions you can apply or reject.</p>
+      {% endfor %}
+    </div>
+    <form id="chat-form" class="chat-form" data-url="/resumes/{{ resume.id }}/chat">
+      <textarea name="message" rows="3" maxlength="4000" placeholder="Ask the assistant…" required></textarea>
+      <div class="chat-send">
+        <span id="chat-status" class="muted" role="status"></span>
+        <button type="submit">Send</button>
+      </div>
+    </form>
+  </div>
+</aside>
