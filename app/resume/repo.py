@@ -53,12 +53,19 @@ async def get_resume(
     return result.scalar_one_or_none()
 
 
-async def _snapshot(session: AsyncSession, resume: Resume, name: str, note: str = "") -> Version:
+async def _snapshot(
+    session: AsyncSession,
+    resume: Resume,
+    name: str,
+    note: str = "",
+    job_description_id: uuid.UUID | None = None,
+) -> Version:
     version = Version(
         user_id=resume.user_id,
         resume_id=resume.id,
         name=name,
         note=note,
+        job_description_id=job_description_id,
         content=resume.content,
         settings=resume.settings,
     )
@@ -182,13 +189,23 @@ VERSION_NOTE_MAX = 1000
 
 
 async def save_version(
-    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, name: str, note: str = ""
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    resume_id: uuid.UUID,
+    name: str,
+    note: str = "",
+    job_description_id: uuid.UUID | None = None,
 ) -> Version | None:
-    """Freeze the current draft as a named, immutable version and make it current."""
+    """Freeze the current draft as a named, immutable version and make it current.
+
+    ``job_description_id`` must already be checked to belong to ``user_id``.
+    """
     resume = await get_resume(session, user_id, resume_id)
     if resume is None:
         return None
-    version = await _snapshot(session, resume, name[:VERSION_NAME_MAX], note[:VERSION_NOTE_MAX])
+    version = await _snapshot(
+        session, resume, name[:VERSION_NAME_MAX], note[:VERSION_NOTE_MAX], job_description_id
+    )
     await session.commit()
     return version
 

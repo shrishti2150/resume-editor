@@ -3,7 +3,18 @@
 from fastapi import FastAPI
 
 from app.config import get_settings
-from app.routes import chat, editor, health, imports, linkedin, pages, resumes, vault, versions
+from app.routes import (
+    chat,
+    editor,
+    health,
+    imports,
+    jobs,
+    linkedin,
+    pages,
+    resumes,
+    vault,
+    versions,
+)
 from app.routes.auth import build_auth_router
 
 
@@ -18,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(versions.router)
     app.include_router(vault.router)
     app.include_router(linkedin.router)
+    app.include_router(jobs.router)
     app.include_router(imports.router)
     app.include_router(pages.router)
     return app

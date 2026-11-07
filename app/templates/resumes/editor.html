@@ -113,6 +113,12 @@
             hx-on::after-request="if (event.detail.successful) { this.reset(); this.closest('details').open = false; }">
         <input name="name" placeholder="e.g. Acme - Sr PM" maxlength="100" required aria-label="Version name">
         <input name="note" placeholder="Note (optional)" maxlength="1000" aria-label="Version note">
+        {% if jobs %}
+        <select name="job_description_id" aria-label="Job description">
+          <option value="">No job description</option>
+          {% for j in jobs %}<option value="{{ j.id }}">{{ j.title }}{% if j.company %} · {{ j.company }}{% endif %}</option>{% endfor %}
+        </select>
+        {% endif %}
         <button type="submit">Save</button>
         <p class="error" role="alert"></p>
       </form>

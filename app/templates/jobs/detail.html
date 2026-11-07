@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} · {{ app_name }}{% endblock %}
+{% block head %}
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0 .8rem; }
+  .chip { background: #eef; border-radius: 1rem; padding: .1rem .55rem; font-size: .88rem; }
+  .chip.kw { background: #f3eefc; }
+  details.source pre { white-space: pre-wrap; font: inherit; background: #fafafa; padding: .6rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }
+</style>
+{% endblock %}
+{% block content %}
+<main>
+  <p><a href="/jobs">← Job descriptions</a></p>
+  <h1>{{ job.title }}</h1>
+  <p class="muted">{{ job.company }}{% if a and a.seniority %} · {{ a.seniority }}{% endif %}
+    {% if job.source_url %} · <a href="{{ job.source_url }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</p>
+
+  {% if a %}
+    {% if a.skills %}<h2>Skills</h2><div class="chips">{% for s in a.skills %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}
+    {% if a.keywords %}<h2>Keywords</h2><div class="chips">{% for k in a.keywords %}<span class="chip kw">{{ k }}</span>{% endfor %}</div>{% endif %}
+    {% if a.requirements %}<h2>Requirements</h2><ul>{% for r in a.requirements %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+    {% if a.nice_to_have %}<h2>Nice to have</h2><ul>{% for r in a.nice_to_have %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+    {% if a.responsibilities %}<h2>Responsibilities</h2><ul>{% for r in a.responsibilities %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  {% else %}
+    <p>No analysis yet.</p>
+  {% endif %}
+
+  <details class="source"><summary>Original text</summary><pre>{{ job.text }}</pre></details>
+</main>
+{% endblock %}

@@ -2,6 +2,7 @@
 
 from app.db import Base
 from app.models.chat import ChatEdit, ChatMessage
+from app.models.job import JobDescription
 from app.models.linkedin import LinkedInProfile
 from app.models.ownership import UserOwned, install_user_scope_guard
 from app.models.resume import Resume, Version
@@ -16,6 +17,7 @@ __all__ = [
     "Base",
     "ChatEdit",
     "ChatMessage",
+    "JobDescription",
     "LinkedInProfile",
     "OAuthAccount",
     "Resume",

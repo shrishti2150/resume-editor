@@ -35,7 +35,7 @@
           {% if v.note %}<br><span class="muted">{{ v.note }}</span>{% endif %}
         </td>
         <td class="muted" title="{{ v.created_at.isoformat() }}">{{ v.created_at.strftime("%b %d, %Y %H:%M") }}</td>
-        <td class="muted">{{ v.job_description.title if v.job_description is defined and v.job_description else "—" }}</td>
+        <td class="muted">{% if v.job_description_id and v.job_description_id in jd_titles %}<a href="/jobs/{{ v.job_description_id }}">{{ jd_titles[v.job_description_id] }}</a>{% else %}—{% endif %}</td>
         <td>
           <a href="/resumes/{{ resume.id }}/versions/compare?a={{ v.id }}&amp;b=draft">Compare to draft</a>
           <details>
