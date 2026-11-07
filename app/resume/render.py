@@ -16,7 +16,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from app.resume.richtext import render_inline
-from app.schemas.resume import ResumeDocument, ResumeSettings
+from app.schemas.resume import AnySection, ResumeDocument, ResumeSettings
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates" / "resume_render"
 
@@ -64,6 +64,11 @@ def _fmt(value: str) -> str:
     return value
 
 
+# Public names: DOCX export (RE-33) formats dates exactly like the preview.
+date_range = _date_range
+fmt_date = _fmt
+
+
 @lru_cache
 def _env() -> Environment:
     env = Environment(
@@ -78,7 +83,7 @@ def _env() -> Environment:
     return env
 
 
-def visible_sections(doc: ResumeDocument, settings: ResumeSettings) -> list[object]:
+def visible_sections(doc: ResumeDocument, settings: ResumeSettings) -> list[AnySection]:
     return [s for s in settings.ordered_sections(doc) if s.id not in settings.hidden_ids]
 
 
