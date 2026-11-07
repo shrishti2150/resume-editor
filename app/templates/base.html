@@ -30,6 +30,8 @@
   <nav>
     <a href="/"><strong>{{ app_name }}</strong></a>
     {% if user %}
+      <a href="/">My resumes</a>
+      <a href="/vault">Career vault</a>
       <span style="margin-left:auto">{{ user.email }}</span>
       <button hx-post="/auth/logout" data-success-redirect="/login">Log out</button>
     {% endif %}
