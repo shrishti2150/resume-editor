@@ -185,3 +185,71 @@ def delete(doc: ResumeDocument, node_id: uuid.UUID) -> ResumeDocument:
 
 def _index(container: list[Any], node_id: uuid.UUID) -> int:
     return next(i for i, n in enumerate(container) if n.id == node_id)
+
+
+def insert_node(
+    doc: ResumeDocument, parent_id: uuid.UUID | None, index: int, node: dict[str, Any]
+) -> ResumeDocument:
+    """Re-insert a previously removed node (with its original ID) at ``index``.
+
+    ``parent_id`` None means a top-level section. Used to undo deletes.
+    """
+    data = doc.model_dump(mode="json")
+
+    def children(parent: dict[str, Any]) -> list[Any]:
+        for key in ("links", "entries", "bullets"):
+            if key in parent:
+                return parent[key]  # type: ignore[no-any-return]
+        raise EditError("that item can't have children")
+
+    if parent_id is None:
+        siblings = data["sections"]
+    else:
+        target = _find_dict(data, str(parent_id))
+        if target is None:
+            raise NodeNotFound(f"no node {parent_id}")
+        siblings = children(target)
+    siblings.insert(max(0, min(index, len(siblings))), node)
+    return ResumeDocument.model_validate(data)
+
+
+def _find_dict(data: dict[str, Any], node_id: str) -> dict[str, Any] | None:
+    if data["contact"]["id"] == node_id:
+        return data["contact"]  # type: ignore[no-any-return]
+    for section in data["sections"]:
+        if section["id"] == node_id:
+            return section  # type: ignore[no-any-return]
+        for entry in section.get("entries", []):
+            if entry["id"] == node_id:
+                return entry  # type: ignore[no-any-return]
+    return None
+
+
+def locate_parent(doc: ResumeDocument, node_id: uuid.UUID) -> tuple[uuid.UUID | None, int]:
+    """(parent ID or None for top-level sections, index among siblings)."""
+    if doc.contact.id == node_id:
+        raise EditError("contact has no parent")
+    for i, link in enumerate(doc.contact.links):
+        if link.id == node_id:
+            return doc.contact.id, i
+    for si, section in enumerate(doc.sections):
+        if section.id == node_id:
+            return None, si
+        for ei, entry in enumerate(getattr(section, "entries", [])):
+            if entry.id == node_id:
+                return section.id, ei
+            for bi, bullet in enumerate(getattr(entry, "bullets", [])):
+                if bullet.id == node_id:
+                    return entry.id, bi
+    raise NodeNotFound(f"no node {node_id}")
+
+
+def section_of(doc: ResumeDocument, node_id: uuid.UUID) -> uuid.UUID | None:
+    """ID of the top-level section containing ``node_id`` (None for contact/links)."""
+    for section in doc.sections:
+        if section.id == node_id:
+            return section.id
+        for entry in getattr(section, "entries", []):
+            if entry.id == node_id or any(b.id == node_id for b in getattr(entry, "bullets", [])):
+                return section.id
+    return None

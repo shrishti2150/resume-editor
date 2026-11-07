@@ -26,3 +26,18 @@ def render_inline(text: str) -> Markup:
 def to_plain(text: str) -> str:
     """Strip markup, keeping link labels (for DOCX/plain-text uses)."""
     return _MARKUP.sub(lambda m: m.group(1) or "", text)
+
+
+def render_chat(text: str) -> Markup:
+    """Chat reply -> safe HTML: paragraphs, "- " lists, and the inline markup above."""
+    out: list[str] = []
+    for block in text.strip().split("\n\n"):
+        lines = [ln.rstrip() for ln in block.strip().splitlines() if ln.strip()]
+        if not lines:
+            continue
+        if all(ln.lstrip().startswith(("- ", "* ", "• ")) for ln in lines):
+            items = "".join(f"<li>{render_inline(ln.lstrip()[2:])}</li>" for ln in lines)
+            out.append(f"<ul>{items}</ul>")
+        else:
+            out.append("<p>" + "<br>".join(str(render_inline(ln)) for ln in lines) + "</p>")
+    return Markup("".join(out))  # noqa: S704 - every piece escaped by render_inline

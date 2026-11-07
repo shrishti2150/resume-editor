@@ -1,0 +1,13 @@
+{#- One chat message with any edits it proposed. Expects `m` (message_view) and `resume`. -#}
+<div class="chat-msg {{ m.message.role }}" id="msg-{{ m.message.id }}">
+  {% if m.message.role == "assistant" %}
+    <div class="chat-text">{{ m.html }}</div>
+    {% if m.edits %}
+      <div class="edits">
+        {% for e in m.edits %}{% include "chat/_edit_card.html" %}{% endfor %}
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="chat-text">{{ m.message.content }}</div>
+  {% endif %}
+</div>

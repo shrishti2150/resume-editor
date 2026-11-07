@@ -1,0 +1,37 @@
+{#- One AI-proposed edit: diff + Apply / Reject / Undo. Expects `e` and `resume`. -#}
+{% set item = e.item %}
+{% set base = "/resumes/" ~ resume.id ~ "/chat/edits/" ~ item.id %}
+<div class="edit-card status-{{ item.status }}" id="edit-{{ item.id }}">
+  <div class="edit-head">
+    <span class="badge">{{ {"replace": "Change", "insert": "Add", "delete": "Remove"}[e.patch.op] }}</span>
+    <span class="edit-status">
+      {%- if item.status == "applied" %}Applied
+      {%- elif item.status == "rejected" %}Rejected
+      {%- elif item.status == "undone" %}Undone
+      {%- elif item.status == "invalid" %}Can't apply
+      {%- endif -%}
+    </span>
+  </div>
+  {% if e.patch.reason %}<p class="edit-reason">{{ e.patch.reason }}</p>{% endif %}
+  <dl class="edit-diff">
+    {% for row in e.rows %}
+      {% if row.label %}<dt>{{ row.label }}</dt>{% endif %}
+      <dd>{{ row.diff }}</dd>
+    {% endfor %}
+  </dl>
+  {% if item.error %}<p class="error">{{ item.error }}</p>{% endif %}
+  <div class="edit-actions">
+    {% if item.status in ("proposed", "undone") %}
+      <button type="button" class="structural" hx-post="{{ base }}/apply"
+              hx-target="#edit-{{ item.id }}" hx-swap="outerHTML" hx-sync="#editor:queue all">
+        {{ "Apply" if item.status == "proposed" else "Apply again" }}</button>
+    {% endif %}
+    {% if item.status in ("proposed", "invalid") %}
+      <button type="button" hx-post="{{ base }}/reject" hx-target="#edit-{{ item.id }}" hx-swap="outerHTML">Reject</button>
+    {% endif %}
+    {% if item.status == "applied" %}
+      <button type="button" class="structural" hx-post="{{ base }}/undo"
+              hx-target="#edit-{{ item.id }}" hx-swap="outerHTML" hx-sync="#editor:queue all">Undo</button>
+    {% endif %}
+  </div>
+</div>

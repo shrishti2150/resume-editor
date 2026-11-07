@@ -5,6 +5,7 @@ Never log prompt or response content (resume text is PII); log request IDs only.
 
 import logging
 from functools import lru_cache
+from typing import Any
 
 import anthropic
 from pydantic import SecretStr
@@ -49,6 +50,40 @@ def get_ai_client() -> anthropic.AsyncAnthropic:
     return _client()
 
 
+NOT_CONFIGURED = "AI isn't configured on this server (missing or invalid API key)."
+
+
+def to_ai_error(exc: Exception, what: str) -> AIError:
+    """Map an SDK failure to a user-readable AIError (re-raises unrelated TypeErrors)."""
+    if isinstance(exc, TypeError):
+        # The SDK raises TypeError before sending when it finds no credentials at all.
+        if "authentication method" not in str(exc):
+            raise exc
+        return AIError(NOT_CONFIGURED)
+    if isinstance(exc, anthropic.AuthenticationError):
+        return AIError(NOT_CONFIGURED)
+    if isinstance(exc, anthropic.RateLimitError):
+        return AIError("The AI service is busy right now. Please try again in a minute.")
+    if isinstance(exc, anthropic.APIConnectionError):
+        return AIError("Couldn't reach the AI service. Please try again.")
+    if isinstance(exc, anthropic.APIStatusError):
+        logger.warning("%s AI error status=%s request_id=%s", what, exc.status_code, exc.request_id)
+        if exc.status_code == 402:  # gateways (e.g. OpenRouter): out of credit / key spend limit
+            return AIError(
+                "The AI account has run out of credit or hit its spending limit, "
+                "so AI features are paused. The site admin needs to top it up."
+            )
+        return AIError("The AI service returned an error. Please try again.")
+    return AIError("The AI service returned an error. Please try again.")
+
+
+def fallback_kwargs() -> dict[str, Any]:
+    """Server-side refusal fallback (Anthropic API only; gateways may reject it)."""
+    if not get_settings().ai_server_fallback:
+        return {}
+    return {"betas": [FALLBACK_BETA], "fallbacks": "default"}
+
+
 async def parse_resume_text(client: anthropic.AsyncAnthropic, text: str) -> ParsedResume:
     """Ask Claude to structure extracted resume text. Raises AIError on any failure."""
     if len(text) > MAX_RESUME_CHARS:
@@ -70,32 +105,10 @@ async def parse_resume_text(client: anthropic.AsyncAnthropic, text: str) -> Pars
             ],
             output_format=ParsedResume,
             output_config={"effort": "medium"},
-            # Server-side refusal fallback is an Anthropic-API feature; gateways may
-            # reject it, so it can be switched off with AI_SERVER_FALLBACK=false.
-            betas=[FALLBACK_BETA] if settings.ai_server_fallback else anthropic.omit,
-            fallbacks="default" if settings.ai_server_fallback else anthropic.omit,
+            **fallback_kwargs(),
         )
-    except anthropic.AuthenticationError as exc:
-        raise AIError("AI isn't configured on this server (missing or invalid API key).") from exc
-    except TypeError as exc:
-        # The SDK raises TypeError before sending when it finds no credentials at all.
-        if "authentication method" not in str(exc):
-            raise
-        raise AIError("AI isn't configured on this server (missing or invalid API key).") from exc
-    except anthropic.RateLimitError as exc:
-        raise AIError("The AI service is busy right now. Please try again in a minute.") from exc
-    except anthropic.APIConnectionError as exc:
-        raise AIError("Couldn't reach the AI service. Please try again.") from exc
-    except anthropic.APIStatusError as exc:
-        logger.warning(
-            "resume import AI error status=%s request_id=%s", exc.status_code, exc.request_id
-        )
-        if exc.status_code == 402:  # gateways (e.g. OpenRouter): out of credit / key spend limit
-            raise AIError(
-                "The AI account has run out of credit or hit its spending limit, "
-                "so imports are paused. The site admin needs to top it up."
-            ) from exc
-        raise AIError("The AI service returned an error. Please try again.") from exc
+    except (anthropic.APIError, TypeError) as exc:
+        raise to_ai_error(exc, "resume import") from exc
 
     logger.info(
         "resume import parsed request_id=%s stop_reason=%s model=%s",

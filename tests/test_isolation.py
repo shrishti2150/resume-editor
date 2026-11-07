@@ -44,6 +44,8 @@ CROSS_USER_COVERAGE = {
     "resume": "test_repo_blocks_cross_user_resume_access",
     "version": "test_repo_blocks_cross_user_version_access",
     "resume_import": "test_repo_blocks_cross_user_import_access",
+    "chat_message": "test_repo_blocks_cross_user_chat_access",
+    "chat_edit": "test_repo_blocks_cross_user_chat_access",
 }
 
 
@@ -265,3 +267,44 @@ async def test_repo_blocks_cross_user_import_access() -> None:
         assert await imports.save_import(session, bob, item.id, "stolen", set()) is None
         assert await imports.discard_import(session, bob, item.id) is False
         assert await imports.get_import(session, alice, item.id) is not None
+
+
+async def test_repo_blocks_cross_user_chat_access() -> None:
+    from app.chat import repo as chats
+    from app.resume.patch import EditPatch
+
+    async with AsyncSessionLocal() as session:
+        alice, bob = await _two_users(session)
+        resume = await repo.create_resume(session, alice, "Alice's", content=sample_resume())
+        msg = await chats.add_message(session, alice, resume.id, "user", "private")
+        [edit] = await chats.add_edits(
+            session,
+            alice,
+            resume,
+            msg.id,
+            [EditPatch(op="delete", target_id=resume.content.sections[0].id, reason="r")],
+        )
+        assert await chats.list_messages(session, bob, resume.id) == []
+        assert await chats.edits_by_message(session, bob, resume.id) == {}
+        assert await chats.get_edit(session, bob, resume.id, edit.id) is None
+        assert await chats.apply_edit(session, bob, resume.id, edit.id) is None
+        assert await chats.reject_edit(session, bob, resume.id, edit.id) is None
+        assert await chats.undo_edit(session, bob, resume.id, edit.id) is None
+        assert len(await chats.list_messages(session, alice, resume.id)) == 1
+
+
+def test_db_rejects_chat_rows_for_another_users_resume() -> None:
+    from app.models.chat import ChatMessage
+
+    with admin_session() as s:
+        alice = User(email="alice@example.com", hashed_password="x", is_active=True)
+        bob = User(email="bob@example.com", hashed_password="x", is_active=True)
+        s.add_all([alice, bob])
+        s.flush()
+        resume = Resume(user_id=alice.id, name="r", content=sample_resume(), settings={})
+        s.add(resume)
+        s.commit()
+        s.add(ChatMessage(user_id=bob.id, resume_id=resume.id, role="user", content="x"))
+        with pytest.raises(IntegrityError):
+            s.commit()
+        s.rollback()
