@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Versions · {{ resume.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<main>
+  <p><a href="/resumes/{{ resume.id }}">← Back to editor</a></p>
+  <h1>Versions of “{{ resume.name }}”</h1>
+  <p class="muted">Saved versions are frozen snapshots. Editing the resume never changes them.</p>
+  <table>
+    <thead><tr><th>Name</th><th>Saved</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for v in versions %}
+      <tr>
+        <td>{{ v.name }}{% if v.id == resume.current_version_id %} <span class="muted">(current)</span>{% endif %}</td>
+        <td class="muted" title="{{ v.created_at.isoformat() }}">{{ v.created_at.strftime("%b %d, %Y %H:%M") }}</td>
+        <td>{{ v.note }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+{% endblock %}

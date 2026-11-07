@@ -1,0 +1,6 @@
+{#- Expects `versions` (newest first) and `resume`. -#}
+<span id="version-info" class="version-info">
+  {% set current = versions | selectattr("id", "equalto", resume.current_version_id) | first %}
+  {% if current %}Version: <strong>{{ current.name }}</strong>{% endif %}
+  · <a href="/resumes/{{ resume.id }}/versions">{{ versions | length }} saved version{{ "s" if versions | length != 1 }}</a>
+</span>

@@ -175,3 +175,43 @@ async def set_template(
     resume.settings = resume.settings.model_copy(update={"template": template})
     await session.commit()
     return resume
+
+
+VERSION_NAME_MAX = 100
+VERSION_NOTE_MAX = 1000
+
+
+async def save_version(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, name: str, note: str = ""
+) -> Version | None:
+    """Freeze the current draft as a named, immutable version and make it current."""
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None:
+        return None
+    version = await _snapshot(session, resume, name[:VERSION_NAME_MAX], note[:VERSION_NOTE_MAX])
+    await session.commit()
+    return version
+
+
+async def snapshot_before_ai(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, purpose: str
+) -> Version | None:
+    """Auto-snapshot taken before any AI tailoring, so the pre-AI draft can always be restored."""
+    return await save_version(
+        session,
+        user_id,
+        resume_id,
+        f"Before {purpose}"[:VERSION_NAME_MAX],
+        note="Automatic snapshot",
+    )
+
+
+async def list_versions(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID
+) -> list[Version]:
+    result = await session.execute(
+        select(Version)
+        .where(Version.user_id == user_id, Version.resume_id == resume_id)
+        .order_by(Version.created_at.desc(), Version.id)
+    )
+    return list(result.scalars())
