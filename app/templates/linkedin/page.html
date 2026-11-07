@@ -10,6 +10,9 @@
   form.wide { max-width: none; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; }
   .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+  ul.missing { list-style: none; padding: 0; display: grid; gap: .35rem; }
+  ul.missing li { border: 1px solid #eee; border-radius: .4rem; padding: .35rem .6rem; }
+  ul.missing form.inline button { padding: .15rem .5rem; font-size: .85rem; }
 </style>
 {% endblock %}
 {% block content %}
@@ -40,6 +43,61 @@
       <form method="post" action="/linkedin/delete" onsubmit="return confirm('Delete your saved LinkedIn context?')">
         <button type="submit">Delete LinkedIn context</button>
       </form>
+    </section>
+  {% endif %}
+
+  {% if data and resumes %}
+    <section class="card" id="missing">
+      <h2>On LinkedIn but missing from your resume</h2>
+      <form class="row" method="get" action="/linkedin#missing">
+        <label>Compare with
+          <select name="resume" onchange="this.form.submit()">
+            {% for r in resumes %}<option value="{{ r.id }}" {% if chosen and r.id == chosen.id %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <noscript><button type="submit">Compare</button></noscript>
+      </form>
+      {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
+      {% if report and report.empty %}
+        <p><strong>Nothing missing.</strong> Everything on your LinkedIn profile is already in “{{ chosen.name }}”.</p>
+      {% elif report %}
+        {% macro add_buttons(key, resume_ok=True, title="") %}
+          {% if resume_ok %}
+          <form class="inline" method="post" action="/linkedin/missing/add">
+            <input type="hidden" name="resume_id" value="{{ chosen.id }}"><input type="hidden" name="key" value="{{ key }}">
+            <button type="submit" name="target" value="resume">Add to resume</button>
+          </form>
+          {% endif %}
+          {% if title and norm(title) in in_vault %}
+            <span class="muted">✓ in vault</span>
+          {% else %}
+          <form class="inline" method="post" action="/linkedin/missing/add">
+            <input type="hidden" name="resume_id" value="{{ chosen.id }}"><input type="hidden" name="key" value="{{ key }}">
+            <button type="submit" name="target" value="vault">Add to vault</button>
+          </form>
+          {% endif %}
+        {% endmacro %}
+        {% if report.roles %}
+          <h3>Roles ({{ report.roles | length }})</h3>
+          <ul class="missing">{% for r in report.roles %}
+            <li><strong>{{ r.position.title }}</strong>{% if r.position.company %}, {{ r.position.company }}{% endif %}
+              <span class="muted">{{ r.position.start_date or "?" }} – {{ "Present" if r.position.current else (r.position.end_date or "?") }}</span>
+              {{ add_buttons(r.key, True, " at ".join([r.position.title, r.position.company] | select)) }}</li>
+          {% endfor %}</ul>
+        {% endif %}
+        {% if report.skills %}
+          <h3>Skills ({{ report.skills | length }})</h3>
+          <ul class="missing">{% for s in report.skills %}<li>{{ s }} {{ add_buttons("skill:" ~ s, True, s) }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if report.achievements %}
+          <h3>Achievements ({{ report.achievements | length }})</h3>
+          <ul class="missing">{% for a in report.achievements %}
+            <li>{{ a.text }}{% if a.role %} <span class="muted">({{ a.role }})</span>{% endif %}
+              {{ add_buttons(a.key, a.role_in_resume, a.text[:200]) }}</li>
+          {% endfor %}</ul>
+        {% endif %}
+        <p class="muted">Items are copied word for word from your LinkedIn profile. You can edit them afterwards in the editor or vault.</p>
+      {% endif %}
     </section>
   {% endif %}
 
