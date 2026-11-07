@@ -173,6 +173,18 @@ def move(doc: ResumeDocument, node_id: uuid.UUID, delta: int) -> ResumeDocument:
     return _edit(doc, change)
 
 
+def reorder_sections(doc: ResumeDocument, order: list[uuid.UUID]) -> ResumeDocument:
+    """Put sections in ``order`` (RE-28 drag-and-drop). Must list every section exactly once."""
+    if len(order) != len(set(order)) or set(order) != set(doc.section_ids()):
+        raise EditError("The section list is out of date. Reload the page.")
+
+    def change(d: ResumeDocument) -> None:
+        by_id = {s.id: s for s in d.sections}
+        d.sections = [by_id[i] for i in order]
+
+    return _edit(doc, change)
+
+
 def delete(doc: ResumeDocument, node_id: uuid.UUID) -> ResumeDocument:
     def change(d: ResumeDocument) -> None:
         _, container = _locate(d, node_id)

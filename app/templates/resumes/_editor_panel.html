@@ -50,6 +50,14 @@
   </span>
 {% endmacro %}
 
+{% macro visibility(node, what) %}
+  {% set is_hidden = node.id in hidden %}
+  <button type="button" class="structural visibility" aria-pressed="{{ 'true' if is_hidden else 'false' }}"
+          title="{{ ('Hidden: kept in your resume but not shown or exported. Click to show.') if is_hidden else ('Hide this ' ~ what ~ ' (it stays saved, just not shown or exported)') }}"
+          hx-post="/resumes/{{ rid }}/nodes/{{ node.id }}/visibility"
+          hx-target="#editor" hx-swap="outerHTML">{{ "🙈 Show" if is_hidden else "👁 Hide" }}</button>
+{% endmacro %}
+
 {% macro vault_button(node) %}
   <button type="button" class="from-vault" title="Insert an item from your career vault"
           hx-get="/resumes/{{ rid }}/vault-picker?target={{ node.id }}" hx-target="#vault-dialog-body"
@@ -78,11 +86,19 @@
     {{ add_button(doc.contact) }}
   </section>
 
-  {% for s in doc.sections %}
-    <section class="card" data-section="{{ s.id }}">
+  {# RE-28: sections in display order; drag the handle to reorder (arrows still work). #}
+  <form id="section-order-form" hidden hx-post="/resumes/{{ rid }}/section-order"
+        hx-target="#editor" hx-swap="outerHTML" class="structural">
+    <input type="hidden" name="order" value="">
+  </form>
+  <div id="section-list">
+  {% for s in sections %}
+    <section class="card{% if s.id in hidden %} is-hidden{% endif %}" data-section="{{ s.id }}">
       <div class="card-head">
+        <span class="drag-handle" title="Drag to reorder sections" aria-hidden="true">⠿</span>
         <span class="badge">{{ section_labels[s.type] }}</span>
         {% if s.id in hidden %}<span class="badge muted">hidden</span>{% endif %}
+        {{ visibility(s, "section") }}
         {% set is_locked = s.id in locked %}
         <form class="lock" method="post" action="/resumes/{{ rid }}/sections/{{ s.id }}/lock">
           <input type="hidden" name="back" value="/resumes/{{ rid }}">
@@ -94,9 +110,11 @@
       {{ node_form(s) }}
 
       {% for e in s.entries | default([]) %}
-        <div class="entry-card">
+        <div class="entry-card{% if e.id in hidden %} is-hidden{% endif %}">
           <div class="card-head">
             <span class="muted">#{{ loop.index }}</span>
+            {% if e.id in hidden %}<span class="badge muted">hidden</span>{% endif %}
+            {{ visibility(e, "entry") }}
             {{ controls(e, "entry", loop.first, loop.last) }}
           </div>
           {{ node_form(e, "grid") }}
@@ -118,6 +136,7 @@
       {{ add_button(s) }}
     </section>
   {% endfor %}
+  </div>
 
   <form class="card add-section" hx-post="/resumes/{{ rid }}/sections" hx-target="#editor" hx-swap="outerHTML">
     <label for="add-section-type">Add a section</label>

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.models.resume import Resume, Version
+from app.resume import edit
 from app.schemas.resume import ResumeDocument, ResumeSettings
 
 
@@ -328,3 +329,43 @@ async def toggle_lock(
     resume.settings = resume.settings.model_copy(update={"locked_section_ids": locked})
     await session.commit()
     return now_locked
+
+
+# --- RE-28: visible sections / entries and section order ------------------------------
+
+
+def hideable_ids(doc: ResumeDocument) -> set[uuid.UUID]:
+    """Sections and entries can be hidden; contact, links and bullets can't."""
+    return set(doc.section_ids()) | {e.id for s in doc.sections for e in getattr(s, "entries", [])}
+
+
+async def toggle_hidden(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, node_id: uuid.UUID
+) -> Resume | None:
+    """Show/hide a section or entry. Content is never touched: hidden items stay in the
+    data (and in versions), they just aren't rendered, exported or matched."""
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None or node_id not in hideable_ids(resume.content):
+        return None
+    hidden = set(resume.settings.hidden_ids)
+    hidden = hidden - {node_id} if node_id in hidden else hidden | {node_id}
+    resume.settings = resume.settings.model_copy(update={"hidden_ids": hidden})
+    await session.commit()
+    return resume
+
+
+async def reorder_sections(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, order: list[uuid.UUID]
+) -> Resume | None:
+    """Store a new section order. Raises EditError if ``order`` isn't every section once.
+
+    The order is written into the content itself (so version compare shows it), and any
+    older settings-level ``section_order`` override is cleared so there's one order.
+    """
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None:
+        return None
+    resume.content = edit.reorder_sections(resume.content, order)
+    resume.settings = resume.settings.model_copy(update={"section_order": []})
+    await session.commit()
+    return resume
