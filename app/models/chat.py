@@ -43,8 +43,15 @@ class ChatEdit(UserOwned, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     resume_id: Mapped[uuid.UUID] = mapped_column(GUID, index=True)
-    message_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, ForeignKey("chat_message.id", ondelete="CASCADE"), index=True
+    # A proposed edit comes from either a chat reply or a tailoring run (RE-25).
+    message_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID, ForeignKey("chat_message.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    tailoring_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID,
+        ForeignKey("tailoring.id", ondelete="CASCADE", name="fk_chat_edit_tailoring"),
+        index=True,
+        nullable=True,
     )
     patch: Mapped[dict[str, Any]] = mapped_column(JSON)  # Any: validated EditPatch dump
     # proposed | applied | rejected | undone | invalid

@@ -49,6 +49,7 @@ CROSS_USER_COVERAGE = {
     "vault_item": "test_repo_blocks_cross_user_vault_access",
     "linkedin_profile": "test_repo_blocks_cross_user_linkedin_access",
     "job_description": "test_repo_blocks_cross_user_job_access",
+    "tailoring": "test_repo_blocks_cross_user_tailoring_access",
 }
 
 
@@ -358,3 +359,19 @@ async def test_repo_blocks_cross_user_job_access() -> None:
         assert await jobs.get_job(session, bob, job.id) is None
         assert await jobs.delete_job(session, bob, job.id) is False
         assert [j.id for j in await jobs.list_jobs(session, alice)] == [job.id]
+
+
+async def test_repo_blocks_cross_user_tailoring_access() -> None:
+    from app.models.tailoring import Tailoring
+    from app.tailor import service
+
+    async with AsyncSessionLocal() as session:
+        alice, bob = await _two_users(session)
+        resume = await repo.create_resume(session, alice, "Alice's", content=sample_resume())
+        t = Tailoring(user_id=alice, resume_id=resume.id, job_title="x")
+        session.add(t)
+        await session.commit()
+        assert await service.get_tailoring(session, bob, resume.id, t.id) is None
+        assert await service.tailoring_edits(session, bob, t.id) == []
+        assert await service.accept_all(session, bob, resume.id, t.id) == (0, 0)
+        assert await service.get_tailoring(session, alice, resume.id, t.id) is not None

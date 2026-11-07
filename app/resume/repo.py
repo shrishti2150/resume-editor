@@ -313,3 +313,18 @@ async def restore_version(
     restored = await _snapshot(session, resume, f"Restored: {source.name}"[:VERSION_NAME_MAX])
     await session.commit()
     return resume, restored
+
+
+async def toggle_lock(
+    session: AsyncSession, user_id: uuid.UUID, resume_id: uuid.UUID, section_id: uuid.UUID
+) -> bool | None:
+    """Lock/unlock a section for AI edits (RE-27). Returns the new locked state."""
+    resume = await get_resume(session, user_id, resume_id)
+    if resume is None or section_id not in set(resume.content.section_ids()):
+        return None
+    locked = set(resume.settings.locked_section_ids)
+    now_locked = section_id not in locked
+    locked = locked | {section_id} if now_locked else locked - {section_id}
+    resume.settings = resume.settings.model_copy(update={"locked_section_ids": locked})
+    await session.commit()
+    return now_locked

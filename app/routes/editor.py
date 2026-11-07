@@ -56,6 +56,7 @@ def _editor_context(resume: Resume) -> dict[str, Any]:
         "resume": resume,
         "doc": resume.content,
         "hidden": resume.settings.hidden_ids,
+        "locked": resume.settings.locked_section_ids,
         "specs_for": specs_for,
         "display_value": display_value,
         "child_label": _child_label,

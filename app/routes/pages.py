@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -62,3 +63,11 @@ async def reset_password_page(request: Request, token: str = "") -> HTMLResponse
 @router.get("/verify", response_class=HTMLResponse)
 async def verify_page(request: Request, user: OptionalUser, token: str = "") -> HTMLResponse:
     return render(request, "auth/verify.html", user=user, token=token)
+
+
+def optional_uuid(value: str) -> uuid.UUID | None:
+    """Parse an optional ID from a query string; blank or malformed -> None."""
+    try:
+        return uuid.UUID(value) if value else None
+    except ValueError:
+        return None

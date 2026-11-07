@@ -17,7 +17,7 @@ from app.jobs import repo as jobs
 from app.jobs.fetch import FetchError, fetch_text
 from app.jobs.match import analyse_match
 from app.resume import repo as resumes
-from app.routes.pages import render
+from app.routes.pages import optional_uuid, render
 from app.vault import repo as vault_repo
 
 router = APIRouter(prefix="/jobs")
@@ -105,7 +105,7 @@ async def detail(
     job_id: uuid.UUID,
     user: CurrentUser,
     session: AsyncSessionDep,
-    resume: uuid.UUID | None = None,
+    resume: str = "",
 ) -> HTMLResponse:
     job = await jobs.get_job(session, user.id, job_id)
     if job is None:
@@ -115,7 +115,9 @@ async def detail(
     chosen = None
     report = None
     if analysis is not None and user_resumes:
-        chosen = await resumes.get_resume(session, user.id, resume or user_resumes[0].id)
+        chosen = await resumes.get_resume(
+            session, user.id, optional_uuid(resume) or user_resumes[0].id
+        )
         if chosen is not None:
             vault = await vault_repo.all_items(session, user.id)
             report = analyse_match(chosen.content, chosen.settings, analysis, vault)

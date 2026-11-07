@@ -10,6 +10,7 @@
   .chip.ok { background: #d9f7d9; } .chip.miss { background: #fde0e0; }
   .match { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin: 1rem 0; }
   .hints li { margin: .25rem 0; }
+  form.tailor { margin-top: 1rem; border-top: 1px solid #eee; padding-top: .6rem; max-width: none; }
   details.source pre { white-space: pre-wrap; font: inherit; background: #fafafa; padding: .6rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }
 </style>
 {% endblock %}
@@ -56,6 +57,18 @@
         </ul>
         <p class="muted">Add them from the editor with “+ From vault”, or let tailoring suggest them.</p>
       {% endif %}
+
+      <form id="tailor" class="tailor" method="post" action="/resumes/{{ chosen.id }}/tailor"
+            onsubmit="this.querySelector('button').disabled = true; document.getElementById('tailor-working').hidden = false;">
+        <input type="hidden" name="job_id" value="{{ job.id }}">
+        <h3>Tailor “{{ chosen.name }}” to this job</h3>
+        <p class="muted">The AI proposes targeted edits using only your own facts. You review every change, and your
+          current resume is snapshotted first. Requirements you don't meet are listed as gaps, never invented.</p>
+        <label><input type="checkbox" name="include_vault" value="true"> Use my vault</label>
+        <label><input type="checkbox" name="include_linkedin" value="true"> Use my LinkedIn</label>
+        <button type="submit">Tailor with AI</button>
+        <span id="tailor-working" class="muted" role="status" hidden>Tailoring… this can take up to a minute.</span>
+      </form>
     </section>
   {% elif a and not resumes %}
     <p class="muted"><a href="/">Create a resume</a> to see how well it matches.</p>
