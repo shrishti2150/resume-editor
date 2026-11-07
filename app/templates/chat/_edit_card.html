@@ -12,6 +12,7 @@
       {%- endif -%}
     </span>
   </div>
+  {% if e.patch.vault_item_title %}<p class="vault-source" title="This uses an item from your career vault. The vault item itself is not changed.">From your vault: <strong>{{ e.patch.vault_item_title }}</strong></p>{% endif %}
   {% if e.patch.reason %}<p class="edit-reason">{{ e.patch.reason }}</p>{% endif %}
   <dl class="edit-diff">
     {% for row in e.rows %}

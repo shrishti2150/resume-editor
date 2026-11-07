@@ -50,6 +50,12 @@
   </span>
 {% endmacro %}
 
+{% macro vault_button(node) %}
+  <button type="button" class="from-vault" title="Insert an item from your career vault"
+          hx-get="/resumes/{{ rid }}/vault-picker?target={{ node.id }}" hx-target="#vault-dialog-body"
+          onclick="document.getElementById('vault-dialog').showModal()">+ From vault</button>
+{% endmacro %}
+
 {% macro add_button(node) %}
   {% set label = child_label(node) %}
   {% if label %}
@@ -97,7 +103,9 @@
                 </li>
               {% endfor %}
             </ul>
-            {{ add_button(e) }}
+            {{ add_button(e) }} {{ vault_button(e) }}
+          {% elif e.skills is defined %}
+            {{ vault_button(e) }}
           {% endif %}
         </div>
       {% endfor %}

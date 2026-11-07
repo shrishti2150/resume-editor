@@ -1,0 +1,19 @@
+{#- Vault items to insert into `target`. Expects resume, target, items, kinds, as_skill. -#}
+<h2>Insert from your vault</h2>
+<p class="muted">Adds the item's title {{ "as a skill" if as_skill else "as a new bullet" }}. You can edit it afterwards.
+  Your vault item itself isn't changed.</p>
+{% if items %}
+  <ul>
+    {% for item in items %}
+      <li>
+        <strong>{{ item.title }}</strong> <span class="muted">{{ kinds[item.kind] }}{% if item.tags %} · #{{ item.tags | join(" #") }}{% endif %}</span>
+        <button type="button" class="structural"
+                hx-post="/resumes/{{ resume.id }}/nodes/{{ target }}/from-vault" hx-vals='{"item_id": "{{ item.id }}"}'
+                hx-target="#editor" hx-swap="outerHTML" hx-sync="#editor:queue all"
+                hx-on::after-request="if (event.detail.successful) document.getElementById('vault-dialog').close()">Insert</button>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Your vault is empty. <a href="/vault" target="_blank">Add items to your career vault</a> first.</p>
+{% endif %}

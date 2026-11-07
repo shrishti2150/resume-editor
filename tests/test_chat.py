@@ -765,3 +765,72 @@ async def test_other_users_vault_never_in_context(app: FastAPI, claude: FakeClau
         )
         await alice.post(f"/resumes/{rid}/chat", data={"message": "x", "include_vault": "true"})
         assert "BOB SECRET" not in claude.calls[-1]["messages"][-1]["content"]
+
+
+# --- RE-37: AI suggestions labelled as from the vault ------------------------------------------
+
+
+async def test_ai_vault_suggestion_is_labelled_and_verified(
+    client: httpx.AsyncClient, claude: FakeClaude
+) -> None:
+    rid = await with_sample(client)
+    await client.post(
+        "/vault",
+        data={
+            "kind": "achievement",
+            "title": "Won the 2023 hackathon",
+            "notes": "",
+            "tags": "",
+            "start_date": "",
+            "end_date": "",
+        },
+    )
+    from app.models.vault import VaultItem
+
+    with admin_session() as s:
+        item = s.query(VaultItem).one()
+        item_id, before = item.id, (item.title, item.notes, item.tags, item.updated_at)
+    entry = exp(stored(rid)).entries[0]
+    claude.proposal = {
+        "plan": ["add vault win"],
+        "patches": [
+            {
+                "op": "insert",
+                "target_id": str(entry.id),
+                "fields": {"text": "Won the 2023 hackathon"},
+                "reason": "From vault",
+                "vault_item_id": str(item_id),
+                "vault_item_title": "FAKE TITLE",
+            },
+            {
+                "op": "insert",
+                "target_id": str(entry.id),
+                "fields": {"text": "Invented thing"},
+                "reason": "claims vault",
+                "vault_item_id": str(uuid.uuid4()),
+            },
+        ],
+    }
+    html = sse(
+        (
+            await client.post(
+                f"/resumes/{rid}/chat", data={"message": "use vault", "include_vault": "true"}
+            )
+        ).text
+    )[-1][1]["html"]
+    assert html.count("From your vault") == 1  # the bogus vault id lost its label
+    assert "Won the 2023 hackathon</strong>" in html and "FAKE TITLE" not in html  # title from DB
+
+    with admin_session() as s:
+        first, second = s.query(ChatEdit).order_by(ChatEdit.created_at).all()
+        assert first.patch["vault_item_id"] == str(item_id)
+        assert second.patch["vault_item_id"] is None
+    await client.post(f"/resumes/{rid}/chat/edits/{first.id}/apply")
+    with admin_session() as s:
+        item = s.get_one(VaultItem, item_id)
+        assert (item.title, item.notes, item.tags, item.updated_at) == before  # vault untouched
+
+
+def test_chat_prompt_v2_mentions_vault_labels() -> None:
+    req = _req()
+    assert "vault_item_id" in req.system and "Never edit the vault" in req.system

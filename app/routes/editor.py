@@ -25,6 +25,7 @@ from app.resume.render import DEFAULT_TEMPLATE, TEMPLATES, render_resume
 from app.routes.chat import chat_context
 from app.routes.pages import render, templates
 from app.schemas.resume import ResumeDocument
+from app.schemas.vault import VAULT_KINDS
 from app.vault import repo as vault_repo
 
 router = APIRouter(prefix="/resumes")
@@ -218,4 +219,79 @@ async def delete_node(
     session: AsyncSessionDep,
 ) -> HTMLResponse | JSONResponse:
     result = await _apply(session, user, resume_id, lambda doc: edit.delete(doc, node_id))
+    return result if isinstance(result, JSONResponse) else _panel(request, result)
+
+
+# --- RE-37: insert from vault ------------------------------------------------------------
+
+
+def _vault_target(doc: ResumeDocument, node_id: uuid.UUID) -> str | None:
+    """'bullets' / 'skills' if ``node_id`` can receive a vault item, else None."""
+    node = doc.find(node_id)
+    if node is None:
+        return None
+    if hasattr(node, "bullets"):
+        return "bullets"
+    if hasattr(node, "skills"):
+        return "skills"
+    return None
+
+
+@router.get("/{resume_id}/vault-picker", response_class=HTMLResponse)
+async def vault_picker(
+    request: Request,
+    resume_id: uuid.UUID,
+    target: uuid.UUID,
+    user: CurrentUser,
+    session: AsyncSessionDep,
+) -> HTMLResponse:
+    resume = await repo.get_resume(session, user.id, resume_id)
+    if resume is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found")
+    kind = _vault_target(resume.content, target)
+    if kind is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item can't take vault content")
+    return templates.TemplateResponse(
+        request,
+        "resumes/_vault_picker.html",
+        {
+            "resume": resume,
+            "target": target,
+            "items": await vault_repo.all_items(session, user.id),
+            "kinds": VAULT_KINDS,
+            "as_skill": kind == "skills",
+        },
+    )
+
+
+def _insert_from_vault(doc: ResumeDocument, target: uuid.UUID, text: str) -> ResumeDocument:
+    kind = _vault_target(doc, target)
+    if kind == "bullets":
+        doc, bullet_id = edit.add_child(doc, target)
+        return edit.update_fields(doc, bullet_id, {"text": text})
+    if kind == "skills":
+        node = doc.find(target)
+        skills = [*getattr(node, "skills", []), text]
+        return edit.update_fields(
+            doc, target, {"category": getattr(node, "category", ""), "skills": ", ".join(skills)}
+        )
+    raise edit.EditError("That item can't take vault content.")
+
+
+@router.post("/{resume_id}/nodes/{node_id}/from-vault", response_model=None)
+async def insert_from_vault(
+    request: Request,
+    resume_id: uuid.UUID,
+    node_id: uuid.UUID,
+    user: CurrentUser,
+    session: AsyncSessionDep,
+    item_id: Annotated[uuid.UUID, Form()],
+) -> HTMLResponse | JSONResponse:
+    item = await vault_repo.get_item(session, user.id, item_id)  # read-only: never modified
+    if item is None:
+        return _error(status.HTTP_404_NOT_FOUND, "That vault item no longer exists.")
+    text = item.title
+    result = await _apply(
+        session, user, resume_id, lambda doc: _insert_from_vault(doc, node_id, text)
+    )
     return result if isinstance(result, JSONResponse) else _panel(request, result)

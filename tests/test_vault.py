@@ -159,3 +159,108 @@ async def test_vault_is_user_scoped(app: FastAPI) -> None:
         assert (await bob.post(f"/vault/{item.id}/delete")).status_code == 404
         assert (await bob.post(f"/vault/{uuid.uuid4()}/delete")).status_code == 404
         assert items()[0].title == "Alice secret win"
+
+
+# --- RE-37: use vault items in resumes ---------------------------------------------------
+
+from app.models.resume import Resume  # noqa: E402
+from app.resume.samples import sample_resume  # noqa: E402
+from app.schemas.resume import ExperienceSection, ResumeDocument, SkillsSection  # noqa: E402
+from tests.test_resumes import create  # noqa: E402
+
+
+async def _resume_and_vault(client: httpx.AsyncClient) -> tuple[uuid.UUID, VaultItem]:
+    await signed_in(client)
+    rid = await create(client, "Mine")
+    with admin_session() as s:
+        s.get_one(Resume, rid).content = sample_resume()
+        s.commit()
+    await client.post(
+        "/vault", data=form(title="Won the 2023 hackathon", notes="Team of 3", tags="awards")
+    )
+    return rid, items()[0]
+
+
+def _doc(rid: uuid.UUID) -> "ResumeDocument":
+    with admin_session() as s:
+        return s.get_one(Resume, rid).content
+
+
+def _snapshot(item: VaultItem) -> tuple[object, ...]:
+    return (
+        item.kind,
+        item.title,
+        item.notes,
+        item.start_date,
+        item.end_date,
+        item.tags,
+        item.updated_at,
+    )
+
+
+async def test_insert_vault_item_as_bullet_and_skill(client: httpx.AsyncClient) -> None:
+    rid, item = await _resume_and_vault(client)
+    before = _snapshot(item)
+    doc = _doc(rid)
+    exp = doc.sections[1]
+    assert isinstance(exp, ExperienceSection)
+    entry = exp.entries[0]
+
+    picker = await client.get(f"/resumes/{rid}/vault-picker?target={entry.id}")
+    assert picker.status_code == 200
+    assert "Won the 2023 hackathon" in picker.text and "as a new bullet" in picker.text
+
+    resp = await client.post(
+        f"/resumes/{rid}/nodes/{entry.id}/from-vault", data={"item_id": str(item.id)}
+    )
+    assert resp.status_code == 200 and 'id="editor"' in resp.text
+    new_entry = _doc(rid).find(entry.id)
+    assert [b.text for b in new_entry.bullets][-1] == "Won the 2023 hackathon"  # type: ignore[union-attr]
+
+    skills = doc.sections[3]
+    assert isinstance(skills, SkillsSection)
+    group = skills.entries[0]
+    assert "as a skill" in (await client.get(f"/resumes/{rid}/vault-picker?target={group.id}")).text
+    await client.post(f"/resumes/{rid}/nodes/{group.id}/from-vault", data={"item_id": str(item.id)})
+    assert _doc(rid).find(group.id).skills[-1] == "Won the 2023 hackathon"  # type: ignore[union-attr]
+
+    assert _snapshot(items()[0]) == before  # the vault item itself is untouched
+
+
+async def test_vault_picker_rejects_bad_targets(client: httpx.AsyncClient) -> None:
+    rid, item = await _resume_and_vault(client)
+    doc = _doc(rid)
+    assert (
+        await client.get(f"/resumes/{rid}/vault-picker?target={doc.contact.id}")
+    ).status_code == 404
+    assert (
+        await client.get(f"/resumes/{rid}/vault-picker?target={uuid.uuid4()}")
+    ).status_code == 404
+    resp = await client.post(
+        f"/resumes/{rid}/nodes/{doc.sections[0].id}/from-vault", data={"item_id": str(item.id)}
+    )
+    assert resp.status_code == 400  # summary section can't take a vault item
+    resp = await client.post(
+        f"/resumes/{rid}/nodes/{doc.sections[1].entries[0].id}/from-vault",  # type: ignore[union-attr]
+        data={"item_id": str(uuid.uuid4())},
+    )
+    assert resp.status_code == 404
+
+
+async def test_cannot_insert_another_users_vault_item(app: FastAPI) -> None:
+    transport = httpx.ASGITransport(app=app)
+    async with (
+        httpx.AsyncClient(transport=transport, base_url="http://test") as alice,
+        httpx.AsyncClient(transport=transport, base_url="http://test") as bob,
+    ):
+        rid, _ = await _resume_and_vault(alice)
+        await signed_in(bob, "bob@example.com")
+        await bob.post("/vault", data=form(title="BOB ONLY"))
+        bobs_item = next(i for i in items() if i.title == "BOB ONLY")
+        entry = _doc(rid).sections[1].entries[0]  # type: ignore[union-attr]
+        resp = await alice.post(
+            f"/resumes/{rid}/nodes/{entry.id}/from-vault", data={"item_id": str(bobs_item.id)}
+        )
+        assert resp.status_code == 404
+        picker = (await alice.get(f"/resumes/{rid}/vault-picker?target={entry.id}")).text
+        assert "BOB ONLY" not in picker

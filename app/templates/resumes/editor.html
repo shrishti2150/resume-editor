@@ -42,6 +42,11 @@
   .edit-head { display: flex; justify-content: space-between; align-items: center; }
   .edit-status { font-size: .8rem; color: #555; }
   .edit-reason { margin: .25rem 0; font-size: .85rem; color: #444; }
+  .vault-source { margin: .25rem 0; font-size: .8rem; color: #5b3d00; background: #fff3d6; padding: .1rem .4rem; border-radius: .25rem; display: inline-block; }
+  .from-vault { margin-top: .25rem; font-size: .85rem; }
+  #vault-dialog { max-width: 34rem; width: 90vw; border: 1px solid #ccc; border-radius: .5rem; }
+  #vault-dialog ul { list-style: none; padding: 0; display: grid; gap: .4rem; max-height: 60vh; overflow: auto; }
+  #vault-dialog li { border: 1px solid #e3e3e3; border-radius: .4rem; padding: .4rem .6rem; }
   .edit-diff { margin: .25rem 0; font-size: .88rem; }
   .edit-diff dt { font-size: .75rem; color: #666; margin-top: .2rem; }
   .edit-diff dd { margin: 0; white-space: pre-wrap; }
@@ -123,6 +128,11 @@
     {% include "chat/_panel.html" %}
   </div>
 </main>
+
+<dialog id="vault-dialog" aria-label="Insert from your career vault">
+  <div id="vault-dialog-body"><p class="muted">Loading your vault…</p></div>
+  <form method="dialog"><button type="submit">Close</button></form>
+</dialog>
 
 <script>
 (() => {

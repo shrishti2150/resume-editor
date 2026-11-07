@@ -15,7 +15,7 @@ from typing import Any
 from app.ai.prompts import load_prompt
 from app.schemas.resume import ResumeDocument, ResumeSettings, dump_resume
 
-CHAT_PROMPT = "chat_v1"
+CHAT_PROMPT = "chat_v2"
 HISTORY_CHAR_BUDGET = 24_000
 MAX_RESUME_JSON_CHARS = 80_000
 TRIMMED_NOTE = (
