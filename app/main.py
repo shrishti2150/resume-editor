@@ -3,7 +3,9 @@
 from fastapi import FastAPI
 
 from app.config import get_settings
+from app.log_privacy import install_log_redaction
 from app.routes import (
+    account,
     chat,
     editor,
     export,
@@ -21,6 +23,7 @@ from app.routes.auth import build_auth_router
 
 
 def create_app() -> FastAPI:
+    install_log_redaction()
     settings = get_settings()
     app = FastAPI(title=settings.app_name, debug=settings.debug)
     app.include_router(health.router)
@@ -35,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs.router)
     app.include_router(tailor.router)
     app.include_router(imports.router)
+    app.include_router(account.router)
     app.include_router(pages.router)
     return app
 

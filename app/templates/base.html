@@ -23,6 +23,7 @@
     .notice { color: #1b5e20; }
     nav { display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem; }
     body.wide { max-width: 96rem; }
+    .site-footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #eee; font-size: .85rem; color: #666; }
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -34,11 +35,12 @@
       <a href="/jobs">Jobs</a>
       <a href="/vault">Career vault</a>
       <a href="/linkedin">LinkedIn</a>
-      <span style="margin-left:auto">{{ user.email }}</span>
+      <a href="/account" style="margin-left:auto" title="Account, data export and deletion">{{ user.email }}</a>
       <button hx-post="/auth/logout" data-success-redirect="/login">Log out</button>
     {% endif %}
   </nav>
   {% block content %}{% endblock %}
+  <footer class="site-footer"><a href="/privacy">Privacy</a></footer>
   <script>
     // Map FastAPI Users error codes to readable messages.
     const AUTH_ERRORS = {
