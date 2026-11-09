@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Privacy policy · {{ app_name }}{% endblock %}
+{% block content %}
+<main class="privacy">
+  <h1>Privacy policy</h1>
+  <p class="muted">Applies to this {{ app_name }} instance. The operator should review it before a public launch.</p>
+
+  <h2>What we store</h2>
+  <ul>
+    <li><strong>Account:</strong> your email address, a salted password hash (never the password) and,
+      if you sign in with Google, the linked Google account ID and email.</li>
+    <li><strong>Your content:</strong> resumes and their versions, chat messages and proposed edits,
+      career-vault items, LinkedIn data you paste or upload, job descriptions and tailoring results.</li>
+    <li><strong>Session:</strong> one sign-in cookie. No advertising or analytics cookies.</li>
+  </ul>
+
+  <h2>Uploaded files</h2>
+  <p>When you import a resume or a LinkedIn PDF, the file is read in memory to extract its text and then
+    discarded. Neither the file nor its raw text is written to disk; only the structured result you review
+    is stored.</p>
+
+  <h2>AI provider</h2>
+  <p>AI features (resume import, the chat assistant, LinkedIn comparison, job-description analysis and
+    tailoring) send the content needed for that request to <strong>Anthropic</strong>, the maker of the
+    Claude models, to generate a response.
+    {% if ai_gateway %}This instance reaches Anthropic's models through the gateway <strong>{{ ai_gateway }}</strong>,
+    which also receives that content.{% endif %}
+    This can include your resume, career-vault items, LinkedIn data, job descriptions and chat messages.
+    Content is sent only when you use an AI feature. Features that don't need AI (editing, versions,
+    keyword matching, exports) never send anything. Data sent this way is handled under the provider's own
+    terms and privacy policy:
+    <a href="https://www.anthropic.com/legal/privacy" rel="noopener noreferrer">Anthropic</a>{% if ai_gateway and "openrouter" in ai_gateway %},
+    <a href="https://openrouter.ai/privacy" rel="noopener noreferrer">OpenRouter</a>{% endif %}.</p>
+  <p>We never use LinkedIn scraping: LinkedIn data comes only from what you paste or upload.</p>
+
+  <h2>Logs</h2>
+  <p>Server logs record IDs, status codes and timings, not resume content, job descriptions or personal
+    details. Email addresses and sign-in tokens are masked automatically if they would appear in a log line.</p>
+
+  <h2>Your controls</h2>
+  <ul>
+    <li><strong>Export:</strong> download everything stored for your account as JSON from your
+      <a href="/account">account page</a>.</li>
+    <li><strong>Delete:</strong> delete your account from the same page. All of your data is removed
+      immediately and permanently.</li>
+    <li><strong>Hide or delete content</strong> at any time in the editor.</li>
+  </ul>
+</main>
+{% endblock %}
