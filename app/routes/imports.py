@@ -26,6 +26,7 @@ from app.resume.render import render_resume
 from app.routes.pages import render
 from app.routes.resumes import NAME_MAX
 from app.schemas.resume import ResumeDocument, ResumeSettings
+from app.vault import from_resume
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/imports")
@@ -136,6 +137,16 @@ async def save(
     resume = await imports.save_import(session, user.id, import_id, clean, keep)
     if resume is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Import not found")
+    # RE-41: everything in an imported resume is also kept in the career vault.
+    saved = await from_resume.save_items(
+        session, user.id, from_resume.items_from_doc(resume.content)
+    )
+    logger.info(
+        "import saved resume=%s vault_added=%d vault_skipped=%d",
+        resume.id,
+        saved.added,
+        saved.skipped,
+    )
     return RedirectResponse(f"/resumes/{resume.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 

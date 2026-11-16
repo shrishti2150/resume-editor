@@ -7,6 +7,7 @@
 * Invalid input is rejected with 422 and a readable message; nothing is saved.
 """
 
+import html
 import uuid
 from collections.abc import Callable
 from typing import Annotated, Any
@@ -27,6 +28,7 @@ from app.routes.chat import chat_context
 from app.routes.pages import render, templates
 from app.schemas.resume import ResumeDocument
 from app.schemas.vault import VAULT_KINDS
+from app.vault import from_resume
 from app.vault import repo as vault_repo
 
 router = APIRouter(prefix="/resumes")
@@ -359,3 +361,39 @@ async def insert_from_vault(
         session, user, resume_id, lambda doc: _insert_from_vault(doc, node_id, text)
     )
     return result if isinstance(result, JSONResponse) else _panel(request, result)
+
+
+# --- RE-41: save resume content to the career vault ---------------------------------------
+
+
+def _saved_note(message: str) -> HTMLResponse:
+    return HTMLResponse(f'<span class="vault-saved" role="status">✓ {html.escape(message)}</span>')
+
+
+@router.post("/{resume_id}/nodes/{node_id}/to-vault", response_model=None)
+async def node_to_vault(
+    resume_id: uuid.UUID, node_id: uuid.UUID, user: CurrentUser, session: AsyncSessionDep
+) -> HTMLResponse | JSONResponse:
+    """Copy one section or entry into the vault (skipping anything already there)."""
+    resume = await repo.get_resume(session, user.id, resume_id)
+    if resume is None:
+        return _error(status.HTTP_404_NOT_FOUND, "Resume not found.")
+    items = from_resume.items_for_node(resume.content, node_id)
+    if items is None:
+        return _error(status.HTTP_404_NOT_FOUND, "Only sections and entries can be saved.")
+    result = await from_resume.save_items(session, user.id, items)
+    return _saved_note(result.message())
+
+
+@router.post("/{resume_id}/to-vault", response_model=None)
+async def resume_to_vault(
+    resume_id: uuid.UUID, user: CurrentUser, session: AsyncSessionDep
+) -> HTMLResponse | JSONResponse:
+    """Copy the whole resume into the vault (skipping anything already there)."""
+    resume = await repo.get_resume(session, user.id, resume_id)
+    if resume is None:
+        return _error(status.HTTP_404_NOT_FOUND, "Resume not found.")
+    result = await from_resume.save_items(
+        session, user.id, from_resume.items_from_doc(resume.content)
+    )
+    return _saved_note(result.message())

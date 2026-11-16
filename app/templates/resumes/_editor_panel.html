@@ -58,6 +58,11 @@
           hx-target="#editor" hx-swap="outerHTML">{{ "🙈 Show" if is_hidden else "👁 Hide" }}</button>
 {% endmacro %}
 
+{% macro save_to_vault(node, what) %}
+  <button type="button" class="structural to-vault" title="Copy this {{ what }} into your career vault, so it's kept even if you remove it here"
+          hx-post="/resumes/{{ rid }}/nodes/{{ node.id }}/to-vault" hx-swap="outerHTML">⤓ Save to vault</button>
+{% endmacro %}
+
 {% macro vault_button(node) %}
   <button type="button" class="from-vault" title="Insert an item from your career vault"
           hx-get="/resumes/{{ rid }}/vault-picker?target={{ node.id }}" hx-target="#vault-dialog-body"
@@ -113,6 +118,7 @@
         <span class="badge">{{ section_labels[s.type] }}</span>
         {% if s.id in hidden %}<span class="badge muted">hidden</span>{% endif %}
         {{ visibility(s, "section") }}
+        {{ save_to_vault(s, "section") }}
         {% set is_locked = s.id in locked %}
         <form class="lock" method="post" action="/resumes/{{ rid }}/sections/{{ s.id }}/lock">
           <input type="hidden" name="back" value="/resumes/{{ rid }}">
@@ -129,6 +135,7 @@
             <span class="muted">#{{ loop.index }}</span>
             {% if e.id in hidden %}<span class="badge muted">hidden</span>{% endif %}
             {{ visibility(e, "entry") }}
+            {{ save_to_vault(e, "entry") }}
             {{ controls(e, "entry", loop.first, loop.last) }}
           </div>
           {{ node_form(e, "grid") }}
