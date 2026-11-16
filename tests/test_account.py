@@ -216,6 +216,10 @@ def test_redact() -> None:
         "GET /auth/google/callback?code=[redacted]&state=[redacted]"
     )
     assert redact("resume=1b2c version=3") == "resume=1b2c version=3"
+    # If htmx fails to load, a form can fall back to GET; credentials must not reach the log.
+    assert redact("GET /login?username=a@b.co&password=hunter2 HTTP/1.1") == (
+        "GET /login?username=[email]&password=[redacted] HTTP/1.1"
+    )
 
 
 def test_log_records_are_redacted(caplog: pytest.LogCaptureFixture) -> None:

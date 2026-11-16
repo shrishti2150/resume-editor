@@ -6,19 +6,18 @@
   .review { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 1.5rem; }
   @media (max-width: 900px) { .review { grid-template-columns: 1fr; } }
   .sections { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
-  .sections li { border: 1px solid #ddd; border-radius: .5rem; padding: .5rem .75rem; }
-  .sections li.flag { border-color: #d9a400; background: #fffbea; }
+  .sections li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .8rem; }
+  .sections li.flag { border-color: var(--warning-border); background: var(--warning-soft); }
   .sections label { display: flex; gap: .5rem; align-items: baseline; }
-  .badge { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; background: #eef; padding: .1rem .4rem; border-radius: .25rem; }
   .review-list { margin: .4rem 0 0 1.5rem; font-size: .9rem; }
-  .preview-pane { background: #f3f3f3; padding: 1rem; border-radius: .5rem; align-self: start; }
-  .page { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); padding: 2.2rem 2.4rem; }
+  .preview-pane { align-self: start; }
+  .page { padding: 2.2rem 2.4rem; }
   .actions { display: flex; gap: .5rem; align-items: center; }
 </style>
 {% endblock %}
 {% block content %}
-<main>
-  <p><a href="/">← My resumes</a></p>
+<div>
+  <p><a class="back-link" href="/">← My resumes</a></p>
   <h1>Review your imported resume</h1>
   <p>Check what we found in <strong>{{ item.filename }}</strong>. Untick anything you don't want, then save.
      You can edit everything afterwards.</p>
@@ -54,7 +53,7 @@
           {% endfor %}
         </ul>
         <p class="actions">
-          <button type="submit">Save resume</button>
+          <button type="submit" class="primary">Save resume</button>
         </p>
       </form>
       <form method="post" action="/imports/{{ item.id }}/discard"
@@ -66,5 +65,5 @@
       <div class="page">{{ preview }}</div>
     </aside>
   </div>
-</main>
+</div>
 {% endblock %}

@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Import a resume · {{ app_name }}{% endblock %}
 {% block content %}
-<main>
-  <p><a href="/">← My resumes</a></p>
-  <h1>Import a resume</h1>
+<div>
+  <p><a class="back-link" href="/">← My resumes</a></p>
+  <div class="page-head"><div><h1>Import a resume</h1>
   <p>Upload a PDF or Word (.docx) file, up to {{ max_mb }} MB. We'll read it, sort it into sections with AI,
-     and show you the result to review before anything is saved.</p>
-  <p class="muted">The AI only reorganises what's in your file. It won't add anything new. Text it can't place
-     goes into a <strong>Needs review</strong> section so nothing is lost. Your file itself isn't stored.</p>
+     and show you the result to review before anything is saved.</p></div></div>
 
-  <form method="post" action="/imports" enctype="multipart/form-data"
+  <form class="card" style="max-width:38rem" method="post" action="/imports" enctype="multipart/form-data"
         onsubmit="this.querySelector('button').disabled = true; document.getElementById('working').hidden = false;">
     <label>Resume file
       <input type="file" name="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
     </label>
+  <p class="hint">The AI only reorganises what's in your file. It won't add anything new. Text it can't place
+     goes into a <strong>Needs review</strong> section so nothing is lost. Your file itself isn't stored.</p>
     {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-    <button type="submit">Upload and parse</button>
+    <button type="submit" class="primary">Upload and parse</button>
     <p id="working" class="muted" role="status" hidden>Reading your resume… this can take up to a minute.</p>
   </form>
-</main>
+</div>
 {% endblock %}

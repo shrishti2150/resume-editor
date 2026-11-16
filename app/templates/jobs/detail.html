@@ -3,20 +3,24 @@
 {% block head %}
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0 .8rem; }
-  .chip { background: #eef; border-radius: 1rem; padding: .1rem .55rem; font-size: .88rem; }
-  .chip.kw { background: #f3eefc; }
-  .score { font-size: 2.2rem; font-weight: 700; }
-  .score.low { color: #b00020; } .score.mid { color: #8a5a00; } .score.high { color: #1b5e20; }
-  .chip.ok { background: #d9f7d9; } .chip.miss { background: #fde0e0; }
-  .match { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin: 1rem 0; }
+  .chip { background: var(--surface-3); color: var(--text-2); border-radius: 999px; padding: .15rem .65rem; font-size: .85rem; font-weight: 500; }
+  .chip.kw { background: var(--accent-soft); color: var(--accent-text); }
+  .score { font-size: 2.4rem; font-weight: 720; letter-spacing: -.02em; }
+  .score.low { color: var(--danger); } .score.mid { color: var(--warning); } .score.high { color: var(--success); }
+  .chip.ok { background: var(--success-soft); color: var(--success); } .chip.miss { background: var(--danger-soft); color: var(--danger); }
+  .match { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.4rem;
+    margin: 1.25rem 0; box-shadow: var(--shadow-sm); }
   .hints li { margin: .25rem 0; }
-  form.tailor { margin-top: 1rem; border-top: 1px solid #eee; padding-top: .6rem; max-width: none; }
-  details.source pre { white-space: pre-wrap; font: inherit; background: #fafafa; padding: .6rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }
+  form.tailor { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1rem; max-width: none; }
+  form.tailor label:has(input[type=checkbox]) { display: flex; align-items: center; gap: .5rem; font-weight: 500; }
+  form.tailor > button { justify-self: start; }
+  details.source pre { white-space: pre-wrap; font: inherit; background: var(--surface-2); border: 1px solid var(--border);
+    padding: .9rem; border-radius: var(--radius); max-height: 24rem; overflow: auto; }
 </style>
 {% endblock %}
 {% block content %}
-<main>
-  <p><a href="/jobs">← Job descriptions</a></p>
+<div>
+  <p><a class="back-link" href="/jobs">← Job descriptions</a></p>
   <h1>{{ job.title }}</h1>
   <p class="muted">{{ job.company }}{% if a and a.seniority %} · {{ a.seniority }}{% endif %}
     {% if job.source_url %} · <a href="{{ job.source_url }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</p>
@@ -66,7 +70,7 @@
           current resume is snapshotted first. Requirements you don't meet are listed as gaps, never invented.</p>
         <label><input type="checkbox" name="include_vault" value="true"> Use my vault</label>
         <label><input type="checkbox" name="include_linkedin" value="true"> Use my LinkedIn</label>
-        <button type="submit">Tailor with AI</button>
+        <button type="submit" class="primary">Tailor with AI</button>
         <span id="tailor-working" class="muted" role="status" hidden>Tailoring… this can take up to a minute.</span>
       </form>
     </section>
@@ -85,5 +89,5 @@
   {% endif %}
 
   <details class="source"><summary>Original text</summary><pre>{{ job.text }}</pre></details>
-</main>
+</div>
 {% endblock %}

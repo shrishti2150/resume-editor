@@ -2,24 +2,24 @@
 {% block title %}Account · {{ app_name }}{% endblock %}
 {% block head %}
 <style>
-  .card { border: 1px solid #ddd; border-radius: .5rem; padding: 1rem 1.25rem; margin: 1.25rem 0; }
-  .card.danger { border-color: #e0a0a0; background: #fff8f8; }
-  .card h2 { margin-top: 0; font-size: 1.15rem; }
-  .danger-button { background: #b00020; color: #fff; border: 0; border-radius: .3rem; }
+  .account-grid { max-width: 46rem; }
+  .card p { color: var(--text-2); }
 </style>
 {% endblock %}
 {% block content %}
-<main>
+<div class="account-grid">
+  <div class="page-head"><div>
   <h1>Your account</h1>
   <p>Signed in as <strong>{{ user.email }}</strong>.
     {% if user.oauth_accounts %}Linked login: {% for a in user.oauth_accounts %}{{ a.oauth_name | capitalize }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+  </div></div>
 
   <section class="card">
     <h2>Download all your data</h2>
     <p>One JSON file with everything stored for your account: resumes and every version, chat
       history and proposed edits, career vault, LinkedIn data, job descriptions and tailoring runs.
       Your password hash and login tokens are not included.</p>
-    <p><a class="button" href="/account/export.json" download>Download my data (JSON)</a></p>
+    <p><a class="button primary" href="/account/export.json" download>Download my data (JSON)</a></p>
     <p class="muted">To download a single resume as a Word file, use <em>Download</em> in the editor.</p>
   </section>
 
@@ -43,5 +43,5 @@
   </section>
 
   <p><a href="/privacy">Privacy policy</a></p>
-</main>
+</div>
 {% endblock %}

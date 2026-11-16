@@ -3,18 +3,22 @@
 {% block body_class %}wide{% endblock %}
 {% block head %}
 <style>
-  .diff-section { border: 1px solid #ddd; border-radius: .5rem; padding: .5rem .9rem; margin: .75rem 0; }
+  .diff-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: .9rem 1.2rem;
+    margin: .75rem 0; box-shadow: var(--shadow-sm); }
   .diff-section h2 { font-size: 1rem; margin: .2rem 0 .4rem; display: flex; gap: .5rem; align-items: center; }
-  .tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; padding: .1rem .4rem; border-radius: .25rem; background: #eee; }
-  .tag.added { background: #d9f7d9; } .tag.removed { background: #fde0e0; } .tag.changed { background: #fff1c7; }
+  .tag { font-size: .68rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; padding: .15rem .5rem; border-radius: 999px;
+    background: var(--surface-3); color: var(--text-2); }
+  .tag.added { background: var(--success-soft); color: var(--success); } .tag.removed { background: var(--danger-soft); color: var(--danger); }
+  .tag.changed { background: var(--warning-soft); color: var(--warning); }
   .diff-section.unchanged { opacity: .6; }
-  dl { margin: 0; } dt { font-size: .78rem; color: #666; margin-top: .35rem; } dd { margin: 0; white-space: pre-wrap; }
-  ins { background: #d9f7d9; text-decoration: none; } del { background: #fde0e0; color: #7a2020; }
+  dl { margin: 0; } dt { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); margin-top: .5rem; }
+  dd { margin: .1rem 0 0; white-space: pre-wrap; }
+  .compare-form { display: flex; padding: .8rem 1rem; } .compare-form select { width: auto !important; }
 </style>
 {% endblock %}
 {% block content %}
-<main>
-  <p><a href="/resumes/{{ resume.id }}/versions">← All versions</a></p>
+<div>
+  <p><a class="back-link" href="/resumes/{{ resume.id }}/versions">← All versions</a></p>
   <h1>Compare</h1>
   <form class="inline" method="get">
     <select name="a" aria-label="From">
@@ -25,7 +29,7 @@
       <option value="draft" {% if b == "draft" %}selected{% endif %}>Current draft</option>
       {% for v in versions %}<option value="{{ v.id }}" {% if v.id|string == b %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
     </select>
-    <button type="submit">Compare</button>
+    <button type="submit" class="primary">Compare</button>
   </form>
   <p class="muted">From <strong>{{ label_a }}</strong> to <strong>{{ label_b }}</strong>:
     <del>removed</del> · <ins>added</ins>.</p>
@@ -39,5 +43,5 @@
       {% endif %}
     </section>
   {% endfor %}
-</main>
+</div>
 {% endblock %}

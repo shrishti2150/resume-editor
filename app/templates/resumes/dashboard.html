@@ -1,66 +1,93 @@
 {% extends "base.html" %}
 {% block title %}My resumes · {{ app_name }}{% endblock %}
+{% block head %}
+<style>
+  .new-resume { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .new-resume input[name=name] { width: 16rem !important; }
+  .resume-name { display: inline-flex; align-items: center; gap: .7rem; font-weight: 600; }
+  .resume-name a { color: var(--text); }
+  .resume-name .doc { width: 34px; height: 40px; flex: none; border-radius: 5px; border: 1px solid var(--border);
+    background: linear-gradient(#fff, #f6f7f9); display: grid; place-items: center; color: var(--text-3); }
+  .resume-name .doc svg { width: 16px; height: 16px; }
+  @media (max-width: 760px) { .col-hide { display: none; } .new-resume input[name=name] { width: 100% !important; } }
+</style>
+{% endblock %}
 {% block content %}
-<main>
+<div>
   {% if not user.is_verified %}
-    <form hx-post="/auth/request-verify-token" hx-ext="json-enc" hx-swap="none"
-          data-success-message="Verification email sent.">
+    <form class="callout" method="post" hx-post="/auth/request-verify-token" hx-ext="json-enc" hx-swap="none"
+          data-success-message="Verification email sent." style="max-width:none">
       <input type="hidden" name="email" value="{{ user.email }}">
-      <p>Your email isn't verified yet. <button type="submit">Resend verification email</button></p>
+      <p>Your email isn't verified yet.</p>
+      <button type="submit" class="sm">Resend verification email</button>
       <p class="error" role="status"></p>
     </form>
   {% endif %}
 
-  <h1>My resumes</h1>
+  <div class="page-head">
+    <div>
+      <h1>My resumes</h1>
+      <p>Edit a resume, tailor it to a job, or start a new one.</p>
+    </div>
+    {% if resumes %}
+    <div class="actions">
+      <a class="button" href="/imports/new">Import PDF or Word</a>
+      <form class="inline new-resume" method="post" action="/resumes">
+        <input name="name" placeholder="New resume name" maxlength="100" aria-label="New resume name">
+        <button type="submit" class="primary">+ New resume</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
 
   {% if resumes %}
-    <form class="inline" method="post" action="/resumes">
-      <input name="name" placeholder="New resume name" maxlength="100" aria-label="New resume name">
-      <button type="submit">+ New resume</button>
-    </form>
-    <a class="button" href="/imports/new">Import PDF or Word</a>
-
+    <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Name</th><th>Last edited</th><th>Latest version</th><th></th></tr>
+        <tr><th>Name</th><th class="col-hide">Last edited</th><th class="col-hide">Latest version</th><th><span class="sr-only">Actions</span></th></tr>
       </thead>
       <tbody>
       {% for r in resumes %}
         <tr>
-          <td><a href="/resumes/{{ r.id }}">{{ r.name }}</a></td>
-          <td class="muted" title="{{ r.updated_at.isoformat() }}">{{ r.updated_at.strftime("%b %d, %Y") }}</td>
-          <td class="muted">{{ r.latest_version_name or "—" }}</td>
+          <td><div class="resume-name"><span class="doc" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><a href="/resumes/{{ r.id }}">{{ r.name }}</a></div></td>
+          <td class="muted col-hide" title="{{ r.updated_at.isoformat() }}">{{ r.updated_at.strftime("%b %d, %Y") }}</td>
+          <td class="muted col-hide">{{ r.latest_version_name or "—" }}</td>
           <td>
-            <details>
-              <summary>Rename</summary>
-              <form class="inline" method="post" action="/resumes/{{ r.id }}/rename">
-                <input name="name" value="{{ r.name }}" maxlength="100" required aria-label="New name">
-                <button type="submit">Save</button>
+            <div class="row-actions">
+              <a class="button sm primary" href="/resumes/{{ r.id }}">Open</a>
+              <details>
+                <summary>Rename</summary>
+                <form class="inline" method="post" action="/resumes/{{ r.id }}/rename">
+                  <input name="name" value="{{ r.name }}" maxlength="100" required aria-label="New name">
+                  <button type="submit" class="primary sm">Save</button>
+                </form>
+              </details>
+              <form class="inline" method="post" action="/resumes/{{ r.id }}/duplicate">
+                <button type="submit" class="sm">Duplicate</button>
               </form>
-            </details>
-            <form class="inline" method="post" action="/resumes/{{ r.id }}/duplicate">
-              <button type="submit">Duplicate</button>
-            </form>
-            <form class="inline" method="post" action="/resumes/{{ r.id }}/delete"
-                  data-confirm="Delete “{{ r.name }}” and all its versions? This can't be undone."
-                  onsubmit="return confirm(this.dataset.confirm)">
-              <button type="submit">Delete</button>
-            </form>
+              <form class="inline" method="post" action="/resumes/{{ r.id }}/delete"
+                    data-confirm="Delete “{{ r.name }}” and all its versions? This can't be undone."
+                    onsubmit="return confirm(this.dataset.confirm)">
+                <button type="submit" class="sm subtle-danger">Delete</button>
+              </form>
+            </div>
           </td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
+    </div>
   {% else %}
     <div class="empty">
+      <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M12 12v6M9 15h6"/></svg></div>
       <h2>No resumes yet</h2>
-      <p>Start a new resume from scratch, or import one you already have.</p>
+      <p class="muted">Start a new resume from scratch, or import one you already have.</p>
       <form method="post" action="/resumes">
         <input name="name" placeholder="e.g. Product Manager resume" maxlength="100" aria-label="Resume name">
-        <button type="submit">Create from scratch</button>
+        <button type="submit" class="primary">Create from scratch</button>
       </form>
-      <p>or <a href="/imports/new">import an existing PDF or Word resume</a></p>
+      <p class="muted">or <a href="/imports/new">import an existing PDF or Word resume</a></p>
     </div>
   {% endif %}
-</main>
+</div>
 {% endblock %}

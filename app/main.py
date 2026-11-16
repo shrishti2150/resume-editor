@@ -1,6 +1,9 @@
 """FastAPI application factory."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.log_privacy import install_log_redaction
@@ -21,11 +24,14 @@ from app.routes import (
 )
 from app.routes.auth import build_auth_router
 
+STATIC_DIR = Path(__file__).parent / "static"
+
 
 def create_app() -> FastAPI:
     install_log_redaction()
     settings = get_settings()
     app = FastAPI(title=settings.app_name, debug=settings.debug)
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(health.router)
     app.include_router(build_auth_router())
     app.include_router(resumes.router)

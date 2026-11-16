@@ -14,7 +14,7 @@ from collections.abc import Callable
 from typing import Any
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_TOKEN = re.compile(r"((?:^|[?&\s\"'])(?:token|code|state)=)[^&\s\"']+", re.IGNORECASE)
+_TOKEN = re.compile(r"((?:^|[?&\s\"'])(?:token|code|state|password)=)[^&\s\"']+", re.IGNORECASE)
 _installed = False
 
 
