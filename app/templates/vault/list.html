@@ -9,6 +9,7 @@
   form.vault-form > button { justify-self: start; }
   .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; max-width: none; margin: 1.25rem 0 .75rem; }
   .filters input[name=q] { width: 18rem !important; }
+  .filters select { width: auto !important; }
   .tagcloud { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 1rem; }
   .tag { font-size: .8rem; font-weight: 500; background: var(--surface-3); padding: .15rem .6rem; border-radius: 999px; color: var(--text-2) !important; }
   .tag:hover { background: var(--accent-soft); color: var(--accent-text) !important; text-decoration: none !important; }
@@ -32,8 +33,10 @@
 {% block content %}
 <div>
   <div class="page-head"><div><h1>Career vault</h1>
-  <p>Achievements, projects, metrics and skills that aren't in your resume yet. The AI may suggest
-    these when tailoring, always labelled as coming from your vault.</p></div></div>
+  <p>Everything you've done, in one place: roles, projects, achievements, metrics and skills. Imported
+    resumes are saved here automatically, and you can save anything from the editor with “Save to vault”, so
+    removing it from a resume never loses it. The AI may suggest these when tailoring, always labelled as
+    coming from your vault.</p></div></div>
 
   <details class="item" {% if error_item == "new" or not total %}open{% endif %}>
     <summary><strong>+ Add to vault</strong></summary>
