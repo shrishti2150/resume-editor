@@ -1,15 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Create account · {{ app_name }}{% endblock %}
+{% block body_class %}auth{% endblock %}
 {% block content %}
-<h1>Create an account</h1>
-<form hx-post="/auth/register" hx-ext="json-enc" hx-swap="none"
-      data-success-message="Account created. Check your email to verify your address, then log in.">
-  <label>Email <input type="email" name="email" autocomplete="email" required></label>
-  <label>Password <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
-  <p class="error" role="alert"></p>
-  <p class="muted">See our <a href="/privacy">privacy policy</a>, including how AI features use your data.</p>
-  <button type="submit">Create account</button>
-</form>
-{% include "auth/_google.html" %}
-<p>Already have an account? <a href="/login">Log in</a></p>
+<div class="auth-card">
+  <h1>Create your account</h1>
+  <p class="sub">Start building and tailoring your resume.</p>
+  <form method="post" hx-post="/auth/register" hx-ext="json-enc" hx-swap="none"
+        data-success-message="Account created. Check your email to verify your address, then log in.">
+    <label>Email <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+    <label>Password <input type="password" name="password" autocomplete="new-password" minlength="8" required>
+      <span class="hint">At least 8 characters.</span></label>
+    <p class="error" role="alert"></p>
+    <button type="submit" class="primary block">Create account</button>
+    <p class="legal">See our <a href="/privacy">privacy policy</a>, including how AI features use your data.</p>
+  </form>
+  {% include "auth/_google.html" %}
+  <p class="auth-links">Already have an account? <a href="/login">Log in</a></p>
+</div>
 {% endblock %}

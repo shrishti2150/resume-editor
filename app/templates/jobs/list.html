@@ -2,16 +2,15 @@
 {% block title %}Job descriptions · {{ app_name }}{% endblock %}
 {% block head %}
 <style>
-  .card { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin: 1rem 0; }
-  form.wide { max-width: none; }
-  textarea { width: 100%; box-sizing: border-box; font: inherit; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  form.wide > button { justify-self: start; }
 </style>
 {% endblock %}
 {% block content %}
-<main>
-  <h1>Job descriptions</h1>
-  <p class="muted">Paste a job description (or give a link) to see what it asks for. Then tailor a resume to it.</p>
+<div>
+  <div class="page-head"><div><h1>Job descriptions</h1>
+  <p>Paste a job description (or give a link) to see what it asks for. Then tailor a resume to it.</p></div></div>
 
   <section class="card">
     <h2>Add a job description</h2>
@@ -25,12 +24,14 @@
         <label>Company (optional) <input name="company" value="{{ form.company }}" maxlength="200"></label>
       </div>
       {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-      <button type="submit">Analyse</button>
+      <button type="submit" class="primary">Analyse</button>
       <p id="jd-working" class="muted" role="status" hidden>Reading the job description…</p>
     </form>
   </section>
 
   {% if jobs %}
+  <h2>Your job descriptions</h2>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Job</th><th>Added</th><th></th></tr></thead>
     <tbody>
@@ -41,13 +42,14 @@
         <td>
           <form class="inline" method="post" action="/jobs/{{ j.id }}/delete"
                 data-confirm="Delete “{{ j.title }}”? Versions tailored to it are kept." onsubmit="return confirm(this.dataset.confirm)">
-            <button type="submit">Delete</button>
+            <button type="submit" class="sm subtle-danger">Delete</button>
           </form>
         </td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% endif %}
-</main>
+</div>
 {% endblock %}

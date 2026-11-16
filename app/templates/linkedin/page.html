@@ -2,25 +2,23 @@
 {% block title %}LinkedIn · {{ app_name }}{% endblock %}
 {% block head %}
 <style>
-  .card { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin: 1rem 0; }
-  .card.review { border-color: #d9a400; background: #fffbea; }
   .li-profile h3 { font-size: .95rem; margin: .8rem 0 .2rem; }
   .li-profile ul { margin: .2rem 0 .2rem 1.1rem; padding: 0; }
   .pre { white-space: pre-wrap; }
-  form.wide { max-width: none; }
-  textarea { width: 100%; box-sizing: border-box; font: inherit; }
-  .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-  ul.missing { list-style: none; padding: 0; display: grid; gap: .35rem; }
-  ul.missing li { border: 1px solid #eee; border-radius: .4rem; padding: .35rem .6rem; }
-  ul.missing form.inline button { padding: .15rem .5rem; font-size: .85rem; }
+  form.wide > button { justify-self: start; }
+  .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; max-width: none; }
+  ul.missing { list-style: none; padding: 0; display: grid; gap: .45rem; }
+  ul.missing li { border: 1px solid var(--border); border-radius: var(--radius); padding: .55rem .75rem; display: flex;
+    gap: .5rem; align-items: center; flex-wrap: wrap; }
+  ul.missing form.inline button { font-size: .8rem; padding: .25rem .65rem; min-height: 28px; }
 </style>
 {% endblock %}
 {% block content %}
-<main>
-  <h1>LinkedIn context</h1>
-  <p class="muted">Give the AI your LinkedIn profile as extra context. We never visit or scrape LinkedIn.
+<div>
+  <div class="page-head"><div><h1>LinkedIn context</h1>
+  <p>Give the AI your LinkedIn profile as extra context. We never visit or scrape LinkedIn.
     We only use what you upload or paste here. To get the PDF: on your LinkedIn profile, click
-    <strong>More → Save to PDF</strong>.</p>
+    <strong>More → Save to PDF</strong>.</p></div></div>
 
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
@@ -30,7 +28,7 @@
       <p class="muted">Check this is right before saving. Nothing is used until you confirm.</p>
       {% with d = pending %}{% include "linkedin/_profile.html" %}{% endwith %}
       <div class="row">
-        <form method="post" action="/linkedin/confirm"><button type="submit">Save as my LinkedIn context</button></form>
+        <form method="post" action="/linkedin/confirm"><button type="submit" class="primary">Save as my LinkedIn context</button></form>
         <form method="post" action="/linkedin/discard"><button type="submit">Discard</button></form>
       </div>
     </section>
@@ -41,7 +39,7 @@
       <h2>Your saved LinkedIn context</h2>
       {% with d = data %}{% include "linkedin/_profile.html" %}{% endwith %}
       <form method="post" action="/linkedin/delete" onsubmit="return confirm('Delete your saved LinkedIn context?')">
-        <button type="submit">Delete LinkedIn context</button>
+        <button type="submit" class="subtle-danger">Delete LinkedIn context</button>
       </form>
     </section>
   {% endif %}
@@ -110,7 +108,7 @@
       <textarea name="text" rows="6" placeholder="Paste the text of your LinkedIn profile"></textarea>
       <label>Profile URL (optional, for reference only)
         <input name="url" value="{{ profile.url if profile else '' }}" placeholder="https://www.linkedin.com/in/your-name"></label>
-      <button type="submit">Read profile</button>
+      <button type="submit" class="primary">Read profile</button>
       <p id="li-working" class="muted" role="status" hidden>Reading your profile… this can take up to a minute.</p>
     </form>
   </section>
@@ -118,5 +116,5 @@
   {% if profile and profile.url %}
     <p class="muted">Saved URL: <a href="{{ profile.url }}" rel="noopener noreferrer" target="_blank">{{ profile.url }}</a></p>
   {% endif %}
-</main>
+</div>
 {% endblock %}

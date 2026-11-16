@@ -1,15 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Versions · {{ resume.name }} · {{ app_name }}{% endblock %}
+{% block head %}
+<style>
+  .compare-bar { display: flex; padding: .8rem 1rem; }
+  .compare-bar label { display: inline-flex; align-items: center; gap: .5rem; }
+  .compare-bar select { width: auto !important; }
+  .version-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+</style>
+{% endblock %}
 {% block content %}
-<main>
-  <p><a href="/resumes/{{ resume.id }}">← Back to editor</a></p>
-  <h1>Versions of “{{ resume.name }}”</h1>
-  <p class="muted">Saved versions are frozen snapshots: editing the resume never changes them.
+<div>
+  <p><a class="back-link" href="/resumes/{{ resume.id }}">← Back to editor</a></p>
+  <div class="page-head"><div><h1>Versions of “{{ resume.name }}”</h1>
+  <p>Saved versions are frozen snapshots: editing the resume never changes them.
      Restoring copies a version back into the editor as a new current version, and any unsaved
-     edits are kept as a version first, so nothing is lost.</p>
+     edits are kept as a version first, so nothing is lost.</p></div></div>
 
   {% if versions %}
-  <form class="inline" method="get" action="/resumes/{{ resume.id }}/versions/compare">
+  <form class="inline card compare-bar" method="get" action="/resumes/{{ resume.id }}/versions/compare">
     <label>Compare
       <select name="a">
         {% for v in versions %}<option value="{{ v.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
@@ -21,10 +29,11 @@
         {% for v in versions %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}
       </select>
     </label>
-    <button type="submit">Compare</button>
+    <button type="submit" class="primary">Compare</button>
   </form>
   {% endif %}
 
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Name</th><th>Saved</th><th>Job description</th><th></th></tr></thead>
     <tbody>
@@ -44,18 +53,18 @@
             <form method="post" action="/resumes/{{ resume.id }}/versions/{{ v.id }}/rename">
               <input name="name" value="{{ v.name }}" maxlength="100" required aria-label="Version name">
               <input name="note" value="{{ v.note }}" maxlength="1000" placeholder="Note" aria-label="Version note">
-              <button type="submit">Save</button>
+              <button type="submit" class="primary sm">Save</button>
             </form>
           </details>
           <form class="inline" method="post" action="/resumes/{{ resume.id }}/versions/{{ v.id }}/restore"
                 data-confirm="Restore “{{ v.name }}”? It becomes the current version; your current work is kept as a version."
                 onsubmit="return confirm(this.dataset.confirm)">
-            <button type="submit">Restore</button>
+            <button type="submit" class="sm">Restore</button>
           </form>
           <form class="inline" method="post" action="/resumes/{{ resume.id }}/versions/{{ v.id }}/delete"
                 data-confirm="Delete version “{{ v.name }}”? This can't be undone."
                 onsubmit="return confirm(this.dataset.confirm)">
-            <button type="submit">Delete</button>
+            <button type="submit" class="sm subtle-danger">Delete</button>
           </form>
         </td>
       </tr>
@@ -64,5 +73,6 @@
     {% endfor %}
     </tbody>
   </table>
-</main>
+  </div>
+</div>
 {% endblock %}

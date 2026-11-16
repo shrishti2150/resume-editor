@@ -74,7 +74,21 @@
 {% endmacro %}
 
 <div id="editor" hx-sync="this:queue all"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
-  <section class="card">
+  {# Section picker: edit one section at a time (client-side filter; all forms stay in the page). #}
+  <div class="section-picker" role="group" aria-label="Choose a section to edit">
+    <button type="button" class="pick-step" data-step="-1" title="Previous section" aria-label="Previous section">‹</button>
+    <label for="section-pick" class="sr-only">Section</label>
+    <select id="section-pick">
+      <option value="contact">Contact</option>
+      {% for s in sections %}
+        <option value="{{ s.id }}">{{ s.title or section_labels[s.type] }}{% if s.id in hidden %} (hidden){% endif %}{% if s.id in locked %} 🔒{% endif %}</option>
+      {% endfor %}
+      <option value="all">All sections</option>
+    </select>
+    <button type="button" class="pick-step" data-step="1" title="Next section" aria-label="Next section">›</button>
+  </div>
+
+  <section class="card" data-pick="contact">
     <h2 class="card-title">Contact</h2>
     {{ node_form(doc.contact, "grid") }}
     {% for link in doc.contact.links %}
@@ -93,7 +107,7 @@
   </form>
   <div id="section-list">
   {% for s in sections %}
-    <section class="card{% if s.id in hidden %} is-hidden{% endif %}" data-section="{{ s.id }}">
+    <section class="card{% if s.id in hidden %} is-hidden{% endif %}" data-section="{{ s.id }}" data-pick="{{ s.id }}">
       <div class="card-head">
         <span class="drag-handle" title="Drag to reorder sections" aria-hidden="true">⠿</span>
         <span class="badge">{{ section_labels[s.type] }}</span>

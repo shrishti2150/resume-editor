@@ -2,34 +2,45 @@
 {% block title %}Career vault · {{ app_name }}{% endblock %}
 {% block head %}
 <style>
-  .vault-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
-  .vault-grid label { display: grid; gap: .2rem; font-size: .85rem; color: #555; }
+  .vault-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+  @media (max-width: 760px) { .vault-grid { grid-template-columns: 1fr 1fr; } }
   .vault-grid .wide { grid-column: span 2; } .vault-grid .full { grid-column: 1 / -1; }
-  .vault-grid input, .vault-grid select, .vault-grid textarea { font: inherit; padding: .35rem; width: 100%; box-sizing: border-box; }
-  form.vault-form { max-width: none; }
-  .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; max-width: none; margin: 1rem 0; }
+  form.vault-form { max-width: none; margin-top: 1rem; }
+  form.vault-form > button { justify-self: start; }
+  .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; max-width: none; margin: 1.25rem 0 .75rem; }
+  .filters input[name=q] { width: 18rem !important; }
   .tagcloud { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 1rem; }
-  .tag { font-size: .8rem; background: #eef; padding: .1rem .45rem; border-radius: 1rem; text-decoration: none; color: #224; }
-  .tag.active { background: #224; color: #fff; }
-  .item { border: 1px solid #ddd; border-radius: .5rem; padding: .6rem .8rem; margin: .6rem 0; }
-  .item-head { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
-  .kind { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; background: #f0f0f0; padding: .05rem .4rem; border-radius: .25rem; }
-  .notes { white-space: pre-wrap; margin: .3rem 0; }
-  .item-actions { display: flex; gap: .5rem; align-items: center; }
+  .tag { font-size: .8rem; font-weight: 500; background: var(--surface-3); padding: .15rem .6rem; border-radius: 999px; color: var(--text-2) !important; }
+  .tag:hover { background: var(--accent-soft); color: var(--accent-text) !important; text-decoration: none !important; }
+  .tag.active { background: var(--accent); color: #fff !important; }
+  .item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.2rem;
+    margin: 0 0 .75rem; box-shadow: var(--shadow-sm); }
+  details.item > summary { font-size: .95rem; color: var(--accent-text); }
+  .item-head { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+  .kind { font-size: .68rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--accent-text);
+    background: var(--accent-soft); padding: .15rem .5rem; border-radius: 999px; }
+  .notes { white-space: pre-wrap; margin: .4rem 0; color: var(--text-2); }
+  .item-actions { display: flex; gap: .5rem; align-items: flex-start; flex-wrap: wrap; }
+  .item-actions details { flex-basis: 100%; order: 2; }
+  .item-actions details > summary { display: inline-flex; font-size: .83rem; font-weight: 560; padding: .3rem .65rem; min-height: 30px;
+    align-items: center; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface); box-shadow: var(--shadow-sm); }
+  .item-actions details[open] { order: 3; }
+  .item-actions { position: relative; }
+  .item-actions > details:not([open]) { flex-basis: auto; order: 0; }
 </style>
 {% endblock %}
 {% block content %}
-<main>
-  <h1>Career vault</h1>
-  <p class="muted">Achievements, projects, metrics and skills that aren't in your resume yet. The AI may suggest
-    these when tailoring, always labelled as coming from your vault.</p>
+<div>
+  <div class="page-head"><div><h1>Career vault</h1>
+  <p>Achievements, projects, metrics and skills that aren't in your resume yet. The AI may suggest
+    these when tailoring, always labelled as coming from your vault.</p></div></div>
 
   <details class="item" {% if error_item == "new" or not total %}open{% endif %}>
     <summary><strong>+ Add to vault</strong></summary>
     <form class="vault-form" method="post" action="/vault">
       {% with f = form if error_item == "new" else {"kind": "achievement"} %}{% include "vault/_item_form.html" %}{% endwith %}
       {% if error_item == "new" %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-      <button type="submit">Add</button>
+      <button type="submit" class="primary">Add</button>
     </form>
   </details>
 
@@ -71,17 +82,17 @@
                  "start_date": item.start_date, "end_date": item.end_date, "tags": item.tags | join(", ")} %}
             {% include "vault/_item_form.html" %}
             {% if error_item == item.id|string %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-            <button type="submit">Save</button>
+            <button type="submit" class="primary">Save</button>
           </form>
         </details>
         <form class="inline" method="post" action="/vault/{{ item.id }}/delete"
               data-confirm="Delete “{{ item.title }}” from your vault?" onsubmit="return confirm(this.dataset.confirm)">
-          <button type="submit">Delete</button>
+          <button type="submit" class="sm subtle-danger">Delete</button>
         </form>
       </div>
     </article>
   {% else %}
     {% if total %}<p>No items match. <a href="/vault">Show all</a></p>{% endif %}
   {% endfor %}
-</main>
+</div>
 {% endblock %}

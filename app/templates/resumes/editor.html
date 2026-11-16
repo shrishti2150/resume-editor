@@ -3,111 +3,161 @@
 {% block body_class %}wide{% endblock %}
 {% block head %}
 <style>
-  .editor-top { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
-  .editor-top h1 { margin: 0; font-size: 1.4rem; }
-  .template-picker { display: inline-flex; gap: .4rem; align-items: center; max-width: none; }
-  .template-picker label { font-size: .85rem; color: #555; }
-  .version-info { font-size: .85rem; color: #555; }
-  .save-version { position: relative; font-size: .9rem; }
-  .save-version summary { cursor: pointer; }
-  .export-menu .menu { position: absolute; z-index: 5; top: 1.6rem; left: 0; background: #fff; border: 1px solid #ccc;
-    border-radius: .4rem; padding: .6rem; width: 14rem; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: grid; gap: .3rem; }
-  .export-menu .menu p { margin: 0; font-size: .8rem; }
-  .save-version form { position: absolute; z-index: 5; top: 1.6rem; left: 0; background: #fff; border: 1px solid #ccc;
-    border-radius: .4rem; padding: .6rem; width: 18rem; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
-  #save-status { margin-left: auto; font-size: .9rem; color: #555; }
-  #save-status.dirty { color: #8a5a00; }
-  #save-status.error { color: #b00020; }
-  #save-status.saved { color: #1b5e20; }
-  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22rem; gap: 1.25rem; margin-top: 1rem; }
-  .workspace.chat-collapsed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.5rem; }
+  /* Toolbar */
+  .editor-top { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius-lg); padding: .6rem .9rem; box-shadow: var(--shadow-sm); }
+  .editor-top .back-link { margin: 0; }
+  .editor-top h1 { margin: 0; font-size: 1.15rem; padding-left: 1rem; border-left: 1px solid var(--border); }
+  .template-picker { display: inline-flex; gap: .45rem; align-items: center; max-width: none; }
+  .template-picker label { font-size: .82rem; font-weight: 560; color: var(--text-3); }
+  .template-picker select { min-height: 32px; padding-top: .3rem; padding-bottom: .3rem; font-size: .88rem; width: auto; }
+  .version-info { font-size: .85rem; color: var(--text-2); }
+  .save-version { position: relative; }
+  .save-version > summary { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; font-weight: 560;
+    padding: .35rem .75rem; min-height: 32px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface);
+    box-shadow: var(--shadow-sm); }
+  .save-version > summary:hover { background: var(--surface-2); }
+  .save-version > summary::after { content: ""; width: 6px; height: 6px; border: solid var(--text-3); border-width: 0 1.6px 1.6px 0;
+    transform: rotate(45deg) translateY(-2px); margin-left: .2rem; }
+  .save-version[open] > summary { border-color: var(--accent); box-shadow: var(--ring); }
+  .export-menu > summary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .export-menu > summary:hover { background: var(--accent-hover); }
+  .export-menu > summary::after { border-color: #fff; }
+  .export-menu .menu, .save-version form { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem; box-shadow: var(--shadow-lg); }
+  .export-menu .menu { width: 15rem; display: grid; gap: .35rem; left: auto; right: 0; padding: .4rem; }
+  .export-menu .menu a { display: flex; align-items: center; gap: .5rem; padding: .5rem .6rem; border-radius: 7px; color: var(--text); font-weight: 560; }
+  .export-menu .menu a:hover { background: var(--surface-3); text-decoration: none; }
+  .export-menu .menu p { margin: 0 .6rem .3rem; font-size: .78rem; }
+  .save-version form { width: 19rem; gap: .55rem; }
+  #save-status { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; font-size: .82rem; font-weight: 560;
+    padding: .25rem .65rem; border-radius: 999px; background: var(--surface-3); color: var(--text-2); }
+  #save-status::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor; }
+  #save-status.dirty { color: var(--warning); background: var(--warning-soft); }
+  #save-status.error { color: var(--danger); background: var(--danger-soft); }
+  #save-status.saved { color: var(--success); background: var(--success-soft); }
+
+  /* Workspace */
+  .workspace { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.2fr) 21rem; gap: 1.25rem; margin-top: 1.25rem; }
+  .workspace.chat-collapsed { grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr) 3rem; }
   @media (max-width: 1200px) { .workspace, .workspace.chat-collapsed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .chat-panel { grid-column: 1 / -1; position: static !important; max-height: none !important; } }
-  @media (max-width: 900px) { .workspace, .workspace.chat-collapsed { grid-template-columns: 1fr; } }
-  .chat-panel { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); display: flex; flex-direction: column;
-    border: 1px solid #ddd; border-radius: .5rem; background: #fafafa; }
-  .chat-head { display: flex; align-items: center; justify-content: space-between; padding: .5rem .75rem; border-bottom: 1px solid #ddd; }
+  @media (max-width: 900px) { .workspace, .workspace.chat-collapsed { grid-template-columns: minmax(0, 1fr); }
+    .editor-top h1 { border: 0; padding: 0; } .preview-pane { position: static !important; max-height: none !important; } }
+  .preview-pane { position: sticky; top: calc(var(--header-h) + 1rem); align-self: start; max-height: calc(100vh - var(--header-h) - 2rem); overflow: auto; }
+  .page { padding: 2.4rem 2.8rem; min-height: 40rem; max-width: 52rem; margin: 0 auto; }
+
+  /* Section picker */
+  .section-picker { display: flex; gap: .4rem; align-items: center; margin-bottom: 1rem; position: sticky;
+    top: calc(var(--header-h) + .5rem); z-index: 10; background: var(--bg); padding: .25rem 0; }
+  .section-picker select { flex: 1; font-weight: 600; min-height: 38px !important; }
+  .pick-step { width: 38px; padding: 0; font-size: 1.1rem; }
+  #editor[data-show]:not([data-show="all"]) [data-pick]:not(.picked) { display: none; }
+  #editor[data-show]:not([data-show="all"]) .drag-handle { display: none; }
+
+  /* Assistant panel */
+  .chat-panel { position: sticky; top: calc(var(--header-h) + 1rem); align-self: start; max-height: calc(100vh - var(--header-h) - 2rem);
+    display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+    box-shadow: var(--shadow-sm); overflow: hidden; }
+  .chat-head { display: flex; align-items: center; justify-content: space-between; padding: .65rem .85rem; border-bottom: 1px solid var(--border); }
+  .chat-head strong { display: inline-flex; align-items: center; gap: .5rem; }
+  .chat-head strong::before { content: "✦"; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+    font-size: .8rem; color: #fff; background: linear-gradient(135deg, #3d63f5, #2340c0); }
+  #chat-toggle { min-height: 28px; width: 28px; padding: 0; box-shadow: none; }
   .chat-collapsed .chat-head strong, .chat-collapsed .chat-body { display: none; }
-  .chat-collapsed .chat-head { border: 0; padding: .5rem .25rem; justify-content: center; }
+  .chat-collapsed .chat-head { border: 0; padding: .5rem; justify-content: center; }
   .chat-body { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-  .chat-log { overflow-y: auto; padding: .75rem; display: grid; gap: .6rem; flex: 1; min-height: 12rem; align-content: start; }
-  .chat-msg { padding: .5rem .65rem; border-radius: .5rem; font-size: .92rem; line-height: 1.4; }
-  .chat-msg.user { background: #e8f0fe; justify-self: end; max-width: 85%; white-space: pre-wrap; }
-  .chat-msg.assistant { background: #fff; border: 1px solid #e3e3e3; }
+  .chat-log { overflow-y: auto; padding: .9rem; display: grid; gap: .7rem; flex: 1; min-height: 12rem; align-content: start; background: var(--surface-2); }
+  .chat-empty { font-size: .9rem; line-height: 1.55; margin: 0; }
+  .chat-msg { padding: .6rem .8rem; border-radius: 12px; font-size: .9rem; line-height: 1.5; }
+  .chat-msg.user { background: var(--accent); color: #fff; justify-self: end; max-width: 85%; white-space: pre-wrap; border-bottom-right-radius: 4px; }
+  .chat-msg.assistant { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
   .chat-msg p { margin: .2rem 0; }
   .chat-msg ul { margin: .2rem 0 .2rem 1.1rem; padding: 0; }
   .chat-msg.streaming .chat-text { white-space: pre-wrap; }
-  .edits { display: grid; gap: .5rem; margin-top: .5rem; }
-  .edit-card { border: 1px solid #d0d7e2; border-radius: .4rem; padding: .45rem .6rem; background: #fbfcff; }
-  .edit-card.status-applied { border-color: #6aa86a; background: #f5fbf5; }
-  .edit-card.status-rejected, .edit-card.status-undone { opacity: .7; }
-  .edit-card.status-invalid { border-color: #d9a400; background: #fffbea; }
-  .edit-head { display: flex; justify-content: space-between; align-items: center; }
-  .edit-status { font-size: .8rem; color: #555; }
-  .edit-reason { margin: .25rem 0; font-size: .85rem; color: #444; }
-  .vault-source { margin: .25rem 0; font-size: .8rem; color: #5b3d00; background: #fff3d6; padding: .1rem .4rem; border-radius: .25rem; display: inline-block; }
-  .from-vault { margin-top: .25rem; font-size: .85rem; }
-  form.lock { display: inline; max-width: none; }
-  form.lock button { padding: .1rem .4rem; font-size: .8rem; }
-  #vault-dialog { max-width: 34rem; width: 90vw; border: 1px solid #ccc; border-radius: .5rem; }
-  #vault-dialog ul { list-style: none; padding: 0; display: grid; gap: .4rem; max-height: 60vh; overflow: auto; }
-  #vault-dialog li { border: 1px solid #e3e3e3; border-radius: .4rem; padding: .4rem .6rem; }
-  .edit-diff { margin: .25rem 0; font-size: .88rem; }
-  .edit-diff dt { font-size: .75rem; color: #666; margin-top: .2rem; }
-  .edit-diff dd { margin: 0; white-space: pre-wrap; }
-  ins { background: #d9f7d9; text-decoration: none; }
-  del { background: #fde0e0; color: #7a2020; }
-  .edit-actions { display: flex; gap: .35rem; margin-top: .35rem; }
-  .edit-actions button { padding: .2rem .6rem; }
-  .chat-form { border-top: 1px solid #ddd; padding: .5rem; max-width: none; gap: .4rem; }
-  .chat-context { display: flex; gap: .8rem; font-size: .8rem; color: #555; }
-  .chat-context label { display: inline-flex; gap: .25rem; align-items: center; }
+  .chat-form { border-top: 1px solid var(--border); padding: .7rem; max-width: none; gap: .5rem; background: var(--surface); }
+  .chat-form textarea { min-height: 4.5rem; }
+  .chat-context { display: flex; gap: .9rem; font-size: .8rem; color: var(--text-2); }
+  .chat-context label { display: inline-flex; gap: .35rem; align-items: center; font-weight: 500; font-size: .8rem; }
   .chat-send { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .chat-send button { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chat-send button:hover { background: var(--accent-hover); }
   #chat-status { font-size: .8rem; }
-  #chat-status.error { color: #b00020; }
-  .card { border: 1px solid #ddd; border-radius: .5rem; padding: .75rem 1rem; margin-bottom: 1rem; background: #fff; }
-  .card-title { font-size: 1rem; margin: 0 0 .5rem; }
-  .card-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem; }
+  #chat-status.error { color: var(--danger); }
+
+  /* Proposed edits */
+  .edits { display: grid; gap: .55rem; margin-top: .6rem; }
+  .edit-card { border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .7rem; background: var(--surface); }
+  .edit-card.status-applied { border-color: #9fd8bf; background: var(--success-soft); }
+  .edit-card.status-rejected, .edit-card.status-undone { opacity: .65; }
+  .edit-card.status-invalid { border-color: var(--warning-border); background: var(--warning-soft); }
+  .edit-head { display: flex; justify-content: space-between; align-items: center; }
+  .edit-status { font-size: .78rem; font-weight: 600; color: var(--text-3); }
+  .edit-reason { margin: .35rem 0; font-size: .85rem; color: var(--text-2); }
+  .vault-source { margin: .35rem 0; font-size: .78rem; color: #6b4300; background: var(--warning-soft); padding: .15rem .5rem; border-radius: 999px; display: inline-block; }
+  .edit-diff { margin: .3rem 0; font-size: .87rem; }
+  .edit-diff dt { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); margin-top: .35rem; }
+  .edit-diff dd { margin: .1rem 0 0; white-space: pre-wrap; }
+  .edit-actions { display: flex; gap: .4rem; margin-top: .5rem; }
+  .edit-actions button { font-size: .8rem; padding: .25rem .7rem; min-height: 28px; }
+  .edit-actions button:first-child { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Editor panel: compact fields */
+  #editor .card { padding: 1rem 1.1rem; margin-bottom: 1rem; }
+  #editor input:not([type=checkbox]), #editor select, #editor textarea { min-height: 34px; padding: .4rem .6rem; font-size: .9rem; }
+  .card-title { font-size: 1rem; margin: 0 0 .6rem; }
+  .card-head { display: flex; align-items: center; gap: .4rem; margin-bottom: .5rem; }
   .card-head .controls { margin-left: auto; }
-  .entry-card { border-left: 3px solid #e3e3e3; padding: .25rem 0 .25rem .75rem; margin: .75rem 0; }
-  .badge { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; background: #eef; padding: .1rem .4rem; border-radius: .25rem; }
-  .badge.muted, .muted { color: #777; }
-  form.node { max-width: none; gap: .5rem; }
-  form.node.grid { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
-  .field { display: grid; gap: .15rem; }
-  .field label, .rich-head label { font-size: .8rem; color: #555; }
+  .entry-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: .7rem .8rem; margin: .8rem 0; }
+  form.node { max-width: none; gap: .55rem; }
+  form.node.grid { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+  .field { display: grid; gap: .25rem; }
+  .field label, .rich-head label { font-size: .76rem; font-weight: 600; color: var(--text-3); }
   .field.rich { grid-column: 1 / -1; }
   .rich-head { display: flex; align-items: center; gap: .5rem; }
-  .toolbar { margin-left: auto; display: inline-flex; gap: .25rem; }
-  .toolbar button { padding: .1rem .5rem; }
-  textarea { font: inherit; padding: .4rem; resize: vertical; width: 100%; box-sizing: border-box; }
-  input[type=text], input[type=url], input[type=email] { width: 100%; box-sizing: border-box; }
-  label.check { display: flex; gap: .4rem; align-items: center; font-size: .9rem; align-self: end; }
+  .toolbar { margin-left: auto; display: inline-flex; gap: .2rem; }
+  .toolbar button { min-height: 26px; width: 28px; padding: 0; font-size: .82rem; box-shadow: none; }
+  label.check { display: flex; gap: .45rem; align-items: center; font-size: .88rem; font-weight: 500; color: var(--text-2); align-self: end; min-height: 34px; }
   .row { display: flex; gap: .5rem; align-items: flex-start; }
   .row > form { flex: 1; }
-  ul.bullets { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .25rem; }
+  .row > .controls { padding-top: .2rem; }
+  ul.bullets { list-style: none; padding: 0; margin: .6rem 0; display: grid; gap: .4rem; }
   .controls { display: inline-flex; gap: .2rem; }
-  .controls button { padding: .15rem .45rem; }
-  .controls .danger { color: #b00020; }
-  button.add { margin-top: .25rem; }
-  .add-section { display: flex; gap: .5rem; align-items: center; max-width: none; }
-  .preview-pane { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow: auto;
-    background: #f3f3f3; padding: 1rem; border-radius: .5rem; }
-  .page { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); padding: 2.2rem 2.4rem; min-height: 40rem; }
-  .drag-handle { cursor: grab; color: #888; font-size: 1.1rem; line-height: 1; user-select: none; padding: 0 .15rem; }
+  .controls button, button.visibility, form.lock button { min-height: 28px; padding: .15rem .5rem; font-size: .8rem; box-shadow: none; }
+  .controls button { width: 28px; padding: 0; color: var(--text-2); background: transparent; border-color: transparent; }
+  .controls button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--border); color: var(--text); }
+  .controls .danger:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-border); }
+  .controls button:disabled { opacity: .3; }
+  button.visibility[aria-pressed=true], form.lock button[aria-pressed=true] { background: var(--warning-soft); border-color: var(--warning-border); color: #6b4300; }
+  form.lock { display: inline; max-width: none; }
+  button.add, button.from-vault { margin-top: .3rem; font-size: .82rem; min-height: 30px; padding: .25rem .7rem; color: var(--accent-text);
+    border-style: dashed; box-shadow: none; }
+  button.add:hover, button.from-vault:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .add-section { display: flex; gap: .6rem; align-items: center; max-width: none; flex-wrap: wrap; }
+  .add-section label { font-size: .9rem; color: var(--text-2); }
+  .add-section select { width: auto !important; }
+  .drag-handle { cursor: grab; color: var(--text-3); font-size: 1.1rem; line-height: 1; user-select: none; padding: .2rem; border-radius: 5px; }
+  .drag-handle:hover { background: var(--surface-3); color: var(--text); }
   .sortable-ghost { opacity: .4; }
-  .sortable-chosen { box-shadow: 0 2px 10px rgba(0,0,0,.18); }
-  .is-hidden > :not(.card-head) { opacity: .55; }
-  .card.is-hidden { background: #fafafa; border-style: dashed; }
-  .entry-card.is-hidden { border-left-style: dashed; }
-  button.visibility { padding: .1rem .4rem; font-size: .8rem; }
+  .sortable-chosen { box-shadow: var(--shadow-lg); }
+  .is-hidden > :not(.card-head) { opacity: .5; }
+  .card.is-hidden { background: var(--surface-2); border-style: dashed; }
+  .entry-card.is-hidden { border-style: dashed; }
+
+  /* Vault dialog */
+  #vault-dialog { max-width: 34rem; width: 90vw; }
+  #vault-dialog h2 { margin-top: 0; }
+  #vault-dialog ul { list-style: none; padding: 0; display: grid; gap: .45rem; max-height: 60vh; overflow: auto; }
+  #vault-dialog li { border: 1px solid var(--border); border-radius: var(--radius); padding: .55rem .75rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+  #vault-dialog li button { margin-left: auto; }
+  #vault-dialog > form { max-width: none; justify-items: end; margin-top: .5rem; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" crossorigin="anonymous"></script>
 {% endblock %}
 {% block content %}
-<main>
+<div>
   <div class="editor-top">
-    <a href="/">← My resumes</a>
+    <a class="back-link" href="/">← My resumes</a>
     <h1>{{ resume.name }}</h1>
     <form class="template-picker" hx-post="/resumes/{{ resume.id }}/template" hx-trigger="change"
           hx-swap="none" aria-label="Template">
@@ -132,14 +182,14 @@
           {% for j in jobs %}<option value="{{ j.id }}">{{ j.title }}{% if j.company %} · {{ j.company }}{% endif %}</option>{% endfor %}
         </select>
         {% endif %}
-        <button type="submit">Save</button>
+        <button type="submit" class="primary">Save</button>
         <p class="error" role="alert"></p>
       </form>
     </details>
     <details class="save-version export-menu">
       <summary>Download</summary>
       <div class="menu">
-        <a class="export-link" href="/resumes/{{ resume.id }}/export.docx" download>Word (.docx)</a>
+        <a class="export-link" href="/resumes/{{ resume.id }}/export.docx" download><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2b579a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Word (.docx)</a>
         <p class="muted">Hidden sections and entries are left out.</p>
       </div>
     </details>
@@ -153,7 +203,7 @@
     </aside>
     {% include "chat/_panel.html" %}
   </div>
-</main>
+</div>
 
 <dialog id="vault-dialog" aria-label="Insert from your career vault">
   <div id="vault-dialog-body"><p class="muted">Loading your vault…</p></div>
@@ -246,6 +296,46 @@
     const key = e.key.toLowerCase();
     if (key === "b" || key === "i") { e.preventDefault(); wrap(e.target, key === "b" ? "**" : "*"); }
   });
+})();
+
+// --- Section picker: one section at a time ------------------------------------------------
+(() => {
+  const KEY = "editor-section:" + location.pathname;
+  let pickNewest = false;
+  function read() { try { return sessionStorage.getItem(KEY) || "contact"; } catch (_) { return "contact"; } }
+  function write(v) { try { sessionStorage.setItem(KEY, v); } catch (_) {} }
+  function apply(value) {
+    const editor = document.getElementById("editor");
+    const select = document.getElementById("section-pick");
+    if (!editor || !select) return;
+    if (![...select.options].some((o) => o.value === value)) value = "contact";  // section was deleted
+    select.value = value;
+    editor.dataset.show = value;
+    for (const el of editor.querySelectorAll("[data-pick]")) el.classList.toggle("picked", el.dataset.pick === value);
+    write(value);
+  }
+  document.addEventListener("change", (e) => { if (e.target.id === "section-pick") apply(e.target.value); });
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".pick-step");
+    if (!btn) return;
+    const select = document.getElementById("section-pick");
+    const values = [...select.options].map((o) => o.value).filter((v) => v !== "all");
+    const i = values.indexOf(select.value);
+    const next = i < 0 ? 0 : (i + Number(btn.dataset.step) + values.length) % values.length;
+    apply(values[next]);
+  });
+  // A newly added section is shown straight away.
+  document.addEventListener("htmx:beforeRequest", (e) => { if (e.target.closest(".add-section")) pickNewest = true; });
+  document.addEventListener("htmx:afterSettle", () => {
+    if (!document.getElementById("section-pick")) return;
+    if (pickNewest) {
+      pickNewest = false;
+      const opts = [...document.getElementById("section-pick").options].filter((o) => !["contact", "all"].includes(o.value));
+      if (opts.length) { apply(opts[opts.length - 1].value); return; }
+    }
+    apply(read());
+  });
+  apply(read());
 })();
 
 // --- Chat panel (RE-20) ---------------------------------------------------------------

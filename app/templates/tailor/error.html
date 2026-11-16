@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Tailoring failed · {{ app_name }}{% endblock %}
 {% block content %}
-<main>
+<div>
   <h1>Tailoring didn't work</h1>
   <p class="error" role="alert">{{ message }}</p>
   <p class="muted">Your resume wasn't changed. A snapshot was saved before trying, as usual.</p>
-  <p><a href="{{ back }}">← Back to the job description</a></p>
-</main>
+  <p><a class="back-link" href="{{ back }}">← Back to the job description</a></p>
+</div>
 {% endblock %}

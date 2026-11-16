@@ -5,32 +5,33 @@
 <style>
   .review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
   @media (max-width: 1000px) { .review { grid-template-columns: 1fr; } }
-  .card { border: 1px solid #ddd; border-radius: .5rem; padding: .7rem 1rem; margin: .8rem 0; }
-  .card.gaps { border-color: #d9a400; background: #fffbea; }
   .group h3 { font-size: 1rem; margin: .2rem 0 .5rem; }
-  .edit-card { border: 1px solid #d0d7e2; border-radius: .4rem; padding: .45rem .6rem; background: #fbfcff; margin: .5rem 0; }
-  .edit-card.status-applied { border-color: #6aa86a; background: #f5fbf5; }
-  .edit-card.status-rejected, .edit-card.status-undone { opacity: .7; }
-  .edit-card.status-invalid { border-color: #d9a400; background: #fffbea; }
+  .edit-card { border: 1px solid var(--border); border-radius: var(--radius); padding: .7rem .85rem; background: var(--surface); margin: .55rem 0; }
+  .edit-card.status-applied { border-color: #9fd8bf; background: var(--success-soft); }
+  .edit-card.status-rejected, .edit-card.status-undone { opacity: .65; }
+  .edit-card.status-invalid { border-color: var(--warning-border); background: var(--warning-soft); }
   .edit-head { display: flex; justify-content: space-between; align-items: center; }
-  .edit-status { font-size: .8rem; color: #555; }
-  .edit-reason { margin: .25rem 0; font-size: .85rem; color: #444; }
-  .vault-source { margin: .25rem 0; font-size: .8rem; color: #5b3d00; background: #fff3d6; padding: .1rem .4rem; border-radius: .25rem; display: inline-block; }
-  .edit-diff dt { font-size: .75rem; color: #666; margin-top: .2rem; } .edit-diff dd { margin: 0; white-space: pre-wrap; }
-  ins { background: #d9f7d9; text-decoration: none; } del { background: #fde0e0; color: #7a2020; }
-  .edit-actions { display: flex; gap: .35rem; margin-top: .35rem; }
-  .badge { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; background: #eef; padding: .05rem .4rem; border-radius: .25rem; }
+  .edit-status { font-size: .78rem; font-weight: 600; color: var(--text-3); }
+  .edit-reason { margin: .35rem 0; font-size: .87rem; color: var(--text-2); }
+  .vault-source { margin: .35rem 0; font-size: .78rem; color: #6b4300; background: var(--warning-soft); padding: .15rem .5rem; border-radius: 999px; display: inline-block; }
+  .edit-diff dt { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); margin-top: .4rem; }
+  .edit-diff dd { margin: .1rem 0 0; white-space: pre-wrap; }
+  .edit-actions { display: flex; gap: .4rem; margin-top: .5rem; }
+  .edit-actions button { font-size: .8rem; padding: .25rem .7rem; min-height: 28px; }
+  .edit-actions button:first-child { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .locks button { font-size: .8rem; padding: .25rem .65rem; min-height: 28px; }
+  .locks button[aria-pressed=true] { background: var(--warning-soft); border-color: var(--warning-border); }
   .locks { display: flex; flex-wrap: wrap; gap: .4rem; }
   .locks form { display: inline; max-width: none; }
-  .preview-pane { position: sticky; top: 1rem; align-self: start; background: #f3f3f3; padding: 1rem; border-radius: .5rem; max-height: calc(100vh - 2rem); overflow: auto; }
-  .page { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); padding: 2rem; }
+  .preview-pane { position: sticky; top: calc(var(--header-h) + 1rem); align-self: start; max-height: calc(100vh - var(--header-h) - 2rem); overflow: auto; }
+  .page { padding: 2rem; }
   .actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
   .actions form { display: inline-flex; gap: .4rem; max-width: none; }
 </style>
 {% endblock %}
 {% block content %}
-<main>
-  <p><a href="/resumes/{{ resume.id }}">← Back to editor</a>{% if tailoring.job_description_id %} · <a href="/jobs/{{ tailoring.job_description_id }}?resume={{ resume.id }}">Job description</a>{% endif %}</p>
+<div>
+  <p><a class="back-link" href="/resumes/{{ resume.id }}">← Back to editor</a>{% if tailoring.job_description_id %} · <a href="/jobs/{{ tailoring.job_description_id }}?resume={{ resume.id }}">Job description</a>{% endif %}</p>
   <h1>Tailoring “{{ resume.name }}” to {{ tailoring.job_title }}</h1>
   <p class="muted">Nothing has changed yet. Apply the edits you want, then save them as a new version.
     Your resume as it was is kept as the version “Before tailoring to {{ tailoring.job_title }}”.</p>
@@ -80,7 +81,7 @@
         {% else %}
         <form method="post" action="/resumes/{{ resume.id }}/tailor/{{ tailoring.id }}/save">
           <input name="name" value="{{ default_name }}" maxlength="100" aria-label="Version name" required>
-          <button type="submit">Save as new version</button>
+          <button type="submit" class="primary">Save as new version</button>
         </form>
         {% endif %}
       </div>
@@ -100,5 +101,5 @@
   </div>
   {# Edit cards sync with / refresh the editor; the review page has none, so give them a target. #}
   <div id="editor" hidden></div>
-</main>
+</div>
 {% endblock %}

@@ -6,41 +6,49 @@
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <script src="https://unpkg.com/htmx.org@2.0.4" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/htmx-ext-json-enc@2.0.1/json-enc.js" crossorigin="anonymous"></script>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 3rem auto; padding: 0 1rem; }
-    form { display: grid; gap: .75rem; max-width: 28rem; }
-    form.inline { display: inline-flex; gap: .5rem; align-items: center; max-width: none; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: .5rem .25rem; border-bottom: 1px solid #ddd; vertical-align: middle; }
-    .muted { color: #666; }
-    .empty { padding: 2rem; border: 1px dashed #bbb; border-radius: .5rem; text-align: center; }
-    .empty form { margin: 1rem auto 0; }
-    td details summary { cursor: pointer; display: inline; }
-    label { display: grid; gap: .25rem; }
-    input { padding: .5rem; font: inherit; }
-    button, .button { padding: .5rem 1rem; font: inherit; cursor: pointer; }
-    .error { color: #b00020; min-height: 1.25rem; }
-    .notice { color: #1b5e20; }
-    nav { display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem; }
-    body.wide { max-width: 96rem; }
-    .site-footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #eee; font-size: .85rem; color: #666; }
-  </style>
+  <link rel="stylesheet" href="/static/app.css?v=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f54eb'/%3E%3Cpath d='M11 9h7l4 4v10H11z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M14 17h5M14 20h4' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
   {% block head %}{% endblock %}
 </head>
+{% set path = request.url.path %}
 <body class="{% block body_class %}{% endblock %}">
-  <nav>
-    <a href="/"><strong>{{ app_name }}</strong></a>
-    {% if user %}
-      <a href="/">My resumes</a>
-      <a href="/jobs">Jobs</a>
-      <a href="/vault">Career vault</a>
-      <a href="/linkedin">LinkedIn</a>
-      <a href="/account" style="margin-left:auto" title="Account, data export and deletion">{{ user.email }}</a>
-      <button hx-post="/auth/logout" data-success-redirect="/login">Log out</button>
-    {% endif %}
-  </nav>
+  <header class="app-header">
+    <div class="inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h4"/></svg></span>
+        {{ app_name }}
+      </a>
+      {% if user %}
+      <nav class="main-nav" aria-label="Main">
+        <a href="/" {% if path == "/" or path.startswith("/resumes") or path.startswith("/imports") %}aria-current="page"{% endif %}>My resumes</a>
+        <a href="/jobs" {% if path.startswith("/jobs") or path.startswith("/tailor") %}aria-current="page"{% endif %}>Jobs</a>
+        <a href="/vault" {% if path.startswith("/vault") %}aria-current="page"{% endif %}>Career vault</a>
+        <a href="/linkedin" {% if path.startswith("/linkedin") %}aria-current="page"{% endif %}>LinkedIn</a>
+      </nav>
+      <div class="header-actions">
+        <a class="account-link" href="/account" title="Account, data export and deletion">
+          <span class="avatar" aria-hidden="true">{{ user.email[:1] }}</span><span>{{ user.email }}</span>
+        </a>
+        <button class="ghost sm" hx-post="/auth/logout" data-success-redirect="/login">Log out</button>
+      </div>
+      {% else %}
+      <div class="header-actions">
+        {% if path != "/login" %}<a class="button ghost sm" href="/login">Log in</a>{% endif %}
+        {% if path != "/register" %}<a class="button primary sm" href="/register">Create account</a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main class="app-main">
   {% block content %}{% endblock %}
-  <footer class="site-footer"><a href="/privacy">Privacy</a></footer>
+  </main>
+  <footer class="site-footer">
+    <div class="inner">
+      <span>© {{ app_name }}</span>
+      <a href="/privacy">Privacy</a>
+      {% if user %}<a href="/account">Account</a>{% endif %}
+    </div>
+  </footer>
   <script>
     // Map FastAPI Users error codes to readable messages.
     const AUTH_ERRORS = {
